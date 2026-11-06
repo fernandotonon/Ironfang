@@ -108,8 +108,7 @@ Item {
     function saveProgress() { if (!storage.write("progress", Save.serialize(progress))) console.warn("saving progress failed:", storage.lastError); frontend.progressRev++ }
     function saveSettings() { if (!storage.write("settings", Save.serialize(settings))) console.warn("saving settings failed:", storage.lastError) }
     function applySettings() {
-        if (settings.language && Loc.tables[settings.language]) Loc.setLanguage(settings.language)
-        else if (Qt.locale().name.indexOf("pt") === 0) Loc.setLanguage("pt_BR")
+        Loc.setLanguage(Loc.resolve(settings.language || ""))
         const a = settings.audio
         audio.sfxVolume = a.master * a.effects
         audio.musicVolume = a.master * a.music

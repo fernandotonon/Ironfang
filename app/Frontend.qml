@@ -98,6 +98,78 @@ Item {
         }
         Text { id: pct; text: Math.round(sl.value * 100) + "%"; color: fe.faint; font.pixelSize: 12; width: 38; horizontalAlignment: Text.AlignRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
     }
+    // Dropdown: closed looks like a MenuButton; opens a list of { code, name } options under it.
+    component Dropdown: Item {
+        id: dd
+        property var options: []            // [ { code, name }, ... ]
+        property string value: ""
+        signal chosen(string code)
+        width: 320; height: 42; z: open ? 20 : 0
+        property bool open: false
+        readonly property string currentLabel: {
+            for (let i = 0; i < options.length; ++i)
+                if (options[i].code === value) return options[i].name
+            return options.length ? options[0].name : ""
+        }
+        Rectangle {
+            id: face
+            width: parent.width; height: 42; radius: 5
+            color: faceMa.pressed ? "#7d5a2a" : (faceMa.containsMouse || dd.open ? "#5a4222" : "#2b2418")
+            border.color: fe.edge; border.width: 1
+            Text {
+                anchors { left: parent.left; right: chevron.left; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 8 }
+                text: dd.currentLabel; color: fe.ink; font.pixelSize: 15; font.letterSpacing: 1
+                elide: Text.ElideRight
+            }
+            Text {
+                id: chevron
+                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                text: dd.open ? "▴" : "▾"; color: fe.gold; font.pixelSize: 14
+            }
+            MouseArea { id: faceMa; anchors.fill: parent; hoverEnabled: true; onClicked: dd.open = !dd.open }
+        }
+        Rectangle {
+            visible: dd.open
+            width: parent.width
+            height: Math.min(optionsCol.implicitHeight + 8, 280)
+            y: face.height + 4
+            radius: 5; color: "#1f1c18"; border.color: fe.edge; border.width: 1
+            clip: true
+            Flickable {
+                anchors.fill: parent; anchors.margins: 4
+                contentHeight: optionsCol.height
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                Column {
+                    id: optionsCol
+                    width: parent.width; spacing: 2
+                    Repeater {
+                        model: dd.options
+                        Rectangle {
+                            required property var modelData
+                            width: optionsCol.width; height: 34; radius: 4
+                            color: rowMa.containsMouse ? "#5a4222" : (modelData.code === dd.value ? "#4a3620" : "transparent")
+                            border.color: modelData.code === dd.value ? fe.gold : "transparent"; border.width: 1
+                            Text {
+                                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 12 }
+                                text: parent.modelData.name; color: fe.ink; font.pixelSize: 14; elide: Text.ElideRight
+                            }
+                            MouseArea {
+                                id: rowMa; anchors.fill: parent; hoverEnabled: true
+                                onClicked: { dd.chosen(parent.modelData.code); dd.open = false }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Click outside the face/list closes the menu. Lives behind the popup (z -1).
+        MouseArea {
+            visible: dd.open
+            x: -4000; y: -4000; width: 8000; height: 8000; z: -1
+            onClicked: dd.open = false
+        }
+    }
     component Toggle: Item {
         id: tg
         property bool checked: false
@@ -358,22 +430,24 @@ Item {
 
     // ---- settings (persisted independently from progress) ------------------------------------------
     Item {
+        id: settingsScreen
         anchors.fill: parent; visible: fe.screen === "settings"
+        // Auto follows the launcher (QTMESH_LANG), then the system language. "Auto" stays
+        // untranslated, same as Scrapfall; the name beside it is that language's own name.
+        readonly property var languageOptions: {
+            const opts = [{ code: "", name: "Auto · " + Loc.languageName(Loc.autoCode()) }]
+            for (let i = 0; i < Loc.languages.length; ++i) opts.push(Loc.languages[i])
+            return opts
+        }
         Column {
             anchors.centerIn: parent; spacing: 10; width: 320
             Heading { text: Loc.tr("settings.title") }
             Item { width: 1; height: 8 }
             Text { text: Loc.tr("settings.language"); color: fe.gold; font.pixelSize: 13; font.bold: true }
-            Row {
-                spacing: 8
-                Repeater {
-                    model: Loc.languages
-                    MenuButton {
-                        required property var modelData
-                        width: 156; label: modelData.name; primary: Loc.language === modelData.code
-                        onClicked: { Loc.setLanguage(modelData.code); fe.settings.language = modelData.code; fe.settingsEdited() }
-                    }
-                }
+            Dropdown {
+                options: settingsScreen.languageOptions
+                value: fe.settings ? fe.settings.language : ""
+                onChosen: (code) => { fe.settings.language = code; fe.settingsEdited() }
             }
             Text { text: Loc.tr("settings.audio"); color: fe.gold; font.pixelSize: 13; font.bold: true; topPadding: 8 }
             Slider { label: Loc.tr("settings.master"); value: fe.settings ? fe.settings.audio.master : 1; onMoved: (v) => { fe.settings.audio.master = v; fe.settingsEdited() } }

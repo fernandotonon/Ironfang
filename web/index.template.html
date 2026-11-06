@@ -49,6 +49,8 @@
   const status = document.getElementById('status');
   const WASM_BYTES = @WASM_BYTES@;           // uncompressed size, written at build time
   const HAS_MANIFEST = @HAS_MANIFEST@;
+  const params = new URLSearchParams(location.search);
+  const qtmeshLang = params.get('qtmesh_lang') || '';
   const setProgress = (fraction, text) => { bar.style.width = (Math.max(0, Math.min(1, fraction)) * 100).toFixed(1) + '%'; status.textContent = text; };
   const mb = b => (b / 1048576).toFixed(1);
 
@@ -81,12 +83,15 @@
 
   try {
     const modulePromise = fetchWasmWithProgress('ironfang.wasm');
+    const args = (params.get('args') || '').split(' ').filter(Boolean);
+    if (qtmeshLang && !args.some(a => a.indexOf('--lang=') === 0)) args.push('--lang=' + qtmeshLang);
     const instance = await qtLoad({
-      arguments: (new URLSearchParams(location.search).get('args') || '').split(' ').filter(Boolean),
+      arguments: args,
       noImageDecoding: true,      // preloaded PNGs/WAVs are raw bytes for Qt, not browser images
       noAudioDecoding: true,
       monitorRunDependencies,
       qt: {
+        environment: qtmeshLang ? { QTMESH_LANG: qtmeshLang } : {},
         entryFunction: window.ironfang_entry,
         containerElements: [screen],
         module: modulePromise,

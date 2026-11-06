@@ -61,8 +61,11 @@ Reset Progress. Checkpoint saves (M5) will add a `checkpoint` section.
 }
 ```
 
-`language: ""` means follow the system locale (Portuguese → `pt_BR`, otherwise `en`). Written
-whenever a setting changes in the Settings screen. Reset Progress does not touch settings.
+`language: ""` means Auto: the QtMesh Games launcher language (`QTMESH_LANG` / `qtmesh_lang`)
+if it names a supported language, otherwise the system locale (`pt*` → `pt_BR`, `de*` → `de`,
+and the same for `ru`, `fr`, `pl`, `tr`, `es`, `it`), otherwise English. A saved code such as
+`"pt_BR"` wins over both. Written whenever a setting changes in the Settings screen. Reset
+Progress does not touch settings.
 
 ## Parsing rules (`Save.parse(text, kind)`)
 

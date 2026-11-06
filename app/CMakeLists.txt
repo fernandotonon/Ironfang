@@ -27,6 +27,7 @@ clay_app(ironfang
 
     SOURCES
         src/webaudio.h src/webaudio.cpp
+        src/launchenv.h src/launchenv.cpp
 
     LINK_LIBS
         Qt::Core
@@ -75,6 +76,13 @@ clay_app(ironfang
         missions/campaign.js
         i18n/en.js
         i18n/pt_BR.js
+        i18n/de.js
+        i18n/ru.js
+        i18n/fr.js
+        i18n/pl.js
+        i18n/tr.js
+        i18n/es.js
+        i18n/it.js
         config/assets.js
         config/balance.js
         config/assetmeta.js

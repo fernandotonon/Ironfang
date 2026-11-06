@@ -27,7 +27,7 @@ config/                                    data
 missions/                                  declarative mission definitions
    campaign.js                             ordered campaign list, scenarios, unlock rules
    classic_siege.js                        the original First Siege match
-i18n/                                      en.js  pt_BR.js
+i18n/                                      en.js  pt_BR.js  de.js  ru.js  fr.js  pl.js  tr.js  es.js  it.js
 ```
 
 ## Frontend, campaign and saves

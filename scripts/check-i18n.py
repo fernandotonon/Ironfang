@@ -51,6 +51,10 @@ def main():
     if "en" not in tables:
         print("no app/i18n/en.js"); return 1
     problems = 0
+    expected = ["en", "pt_BR", "de", "ru", "fr", "pl", "tr", "es", "it"]
+    for code in expected:
+        if code not in tables:
+            print(f"missing language table {code}.js"); problems += 1
     en = tables["en"]
     for lang, table in tables.items():
         if lang == "en":

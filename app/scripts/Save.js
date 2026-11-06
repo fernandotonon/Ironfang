@@ -29,7 +29,7 @@ function emptySettings() {
     return {
         version: SCHEMA,
         savedAt: "",
-        language: "",                                     // "" = follow the system / default (en)
+        language: "",                                     // "" = Auto: launcher (QTMESH_LANG), then the system locale, then English
         audio: { master: 1.0, music: 0.35, effects: 0.8, voice: 1.0, muteUnfocused: true },
         controls: { cameraSpeed: 1.0, zoomSensitivity: 1.0, edgeScroll: true, cameraShake: true },
         accessibility: { subtitles: true, textSpeed: 1.0, uiScale: 1.0, reducedShake: false, highContrastSelection: false, colorBlindIndicators: false },
