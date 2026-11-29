@@ -12,6 +12,8 @@ import glob
 import os
 import re
 import sys
+import shutil
+import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 I18N = os.path.join(ROOT, "app", "i18n")
@@ -41,7 +43,7 @@ def used_keys():
                 continue
             keys.add(k)
         if "/missions/" in f:
-            for m in re.finditer(r'\b(?:text|intro|outro|victory|defeat|title|description|speaker)\s*:\s*"([a-z0-9_]+(?:\.[a-z0-9_]+)+)"', src):
+            for m in re.finditer(r'\b(?:text|intro|outro|victory|defeat|title|description|speaker)"?\s*:\s*"([a-z0-9_]+(?:\.[a-z0-9_]+)+)"', src):
                 keys.add(m.group(1))
     return keys
 
@@ -51,6 +53,14 @@ def main():
     if "en" not in tables:
         print("no app/i18n/en.js"); return 1
     problems = 0
+    node = shutil.which("node")
+    if node:
+        for path in sorted(glob.glob(os.path.join(I18N, "*.js"))):
+            source = re.sub(r"^\.pragma library\s*$", "", open(path, encoding="utf-8").read(), flags=re.M)
+            result = subprocess.run([node, "--check"], input=source, text=True, capture_output=True)
+            if result.returncode:
+                print(f"{os.path.basename(path)}: invalid JavaScript\n{result.stderr.strip()}")
+                problems += 1
     expected = ["en", "pt_BR", "de", "ru", "fr", "pl", "tr", "es", "it"]
     for code in expected:
         if code not in tables:
@@ -74,6 +84,13 @@ def main():
         used.add("difficulty." + d); used.add("difficulty." + d + ".note")
     for m in ("iron", "steel", "gold", "none"):
         used.add("medal." + m)
+    for action in ("up", "down", "left", "right", "pause", "home", "ability", "stop", "attackMove"):
+        used.add("controls." + action)
+    for ability in ("guard", "focus", "smash", "repair"):
+        used.add("ability." + ability)
+        used.add("ability." + ability + ".note")
+    for rank in ("1", "2"):
+        used.add("rank." + rank)
     balance = open(os.path.join(ROOT, "app", "config", "balance.js"), encoding="utf-8").read()
     units = re.search(r"var units = \{(.*?)\n\}", balance, re.S).group(1)
     buildings = re.search(r"var buildings = \{(.*?)\n\}", balance, re.S).group(1)

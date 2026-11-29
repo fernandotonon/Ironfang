@@ -18,6 +18,16 @@ At the end Rukhar restores the Iron Crown but deliberately preserves its fractur
 
 > Let the clans remember what division costs.
 
+## Implemented tone and cast (2026-11-09)
+
+The campaign uses dry, character-led comedy: Rukhar tries to restore the clan while Foreman
+Grizzle worries about the repair bill; rescued ogre matriarch Brakka has little patience for
+Bloodmaw commander Varkul. Objectives and danger warnings stay explicit. All seven missions,
+four recurring portraits and the illustrated epilogue are authored. The table below records
+the original design outline; current mission files are authoritative for exact optional goals.
+Achievements and Survival unlocks in that outline remain future scope and are not promised
+by the current game UI.
+
 ## Delivery
 
 Illustrated mission introductions (static art + text), short loading-screen narration, dialogue

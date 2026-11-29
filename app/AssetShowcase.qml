@@ -10,6 +10,25 @@ Item {
     id: showcase
     property string assetBase: ""
     property bool useModels: true
+    readonly property bool captureIcons: Qt.application.arguments.indexOf("--capture-icons") >= 0
+    signal iconCaptureFinished()
+    Timer {
+        id: captureTimer
+        interval: 1400; repeat: false
+        running: showcase.captureIcons && showcase.visible
+        onTriggered: {
+            if (modelLoader.status === Loader3D.Loading) { restart(); return }
+            if (modelLoader.status !== Loader3D.Ready) { console.error("ICON FAILED", showcase.current.id); Qt.exit(1); return }
+            const id = showcase.current.id
+            view.grabToImage(function(result) {
+                const ok = result.saveToFile("icon-" + id + ".png")
+                console.log("ICON", id, ok ? "saved" : "FAILED")
+                if (!ok) { Qt.exit(1); return }
+                if (showcase.index + 1 >= showcase.entries.length - 1) showcase.iconCaptureFinished()
+                else { showcase.index++; captureTimer.restart() }
+            }, Qt.size(192, 192))
+        }
+    }
     signal closeRequested()
 
     readonly property color gold: "#e0b24a"
@@ -35,15 +54,27 @@ Item {
     readonly property var current: entries[index]
     property string clip: "Idle"
     property real spin: 0
-    property bool autoSpin: true
+    // Freeze turntable during --showcase screenshots so we capture a front view, not a mid-spin profile.
+    property bool autoSpin: !captureIcons && Qt.application.arguments.indexOf("--showcase") < 0
 
-    onIndexChanged: { clip = "Idle"; spin = 0; if (modelLoader.item && modelLoader.item.clip !== undefined) modelLoader.item.clip = "Idle" }
+    // Clear source first so Loader3D cannot keep a previously loaded (possibly stale) package.
+    onCurrentChanged: {
+        clip = "Idle"
+        spin = 0
+        if (!modelLoader) return
+        const next = !showcase.useModels || !showcase.current.def.model ? ""
+                    : (showcase.assetBase ? showcase.assetBase + showcase.current.def.model
+                                          : Qt.resolvedUrl(showcase.current.def.model))
+        modelLoader.source = ""
+        modelLoader.source = next
+    }
 
     Rectangle { anchors.fill: parent; color: "#14161a" }
 
     View3D {
         id: view
-        anchors { left: parent.left; right: sidebar.left; top: parent.top; bottom: parent.bottom }
+        anchors { left: parent.left; right: showcase.captureIcons ? undefined : sidebar.left; top: parent.top; bottom: parent.bottom }
+        width: showcase.captureIcons ? height : 0
         camera: cam
         environment: SceneEnvironment { clearColor: "#1f232a"; backgroundMode: SceneEnvironment.Color; antialiasingMode: SceneEnvironment.MSAA }
         DirectionalLight { eulerRotation.x: -50; eulerRotation.y: -35; brightness: 1.5; ambientColor: "#454a52" }
@@ -53,11 +84,14 @@ Item {
         property real zoom: 1
         PerspectiveCamera {
             id: cam
-            position: Qt.vector3d(0, view.size * 0.9 * view.zoom, view.size * 2.6 * view.zoom)
-            eulerRotation.x: -18
+            readonly property bool unit: showcase.current.kind === "unit"
+            readonly property real captureDistance: showcase.current.def.scale * (unit ? 0.8 : 1.4)
+            position: showcase.captureIcons ? Qt.vector3d(0, showcase.current.def.scale * (unit ? 0.72 : 0.3) + captureDistance * Math.sin(Math.PI / 8), captureDistance * Math.cos(Math.PI / 8)) : Qt.vector3d(0, view.size * 0.9 * view.zoom, view.size * 2.6 * view.zoom)
+            eulerRotation.x: showcase.captureIcons ? -22.5 : -18
             clipNear: 0.1
         }
         Model {   // pedestal
+            visible: !showcase.captureIcons
             source: "#Cylinder"
             scale: Qt.vector3d(view.size * 0.04, 0.0015, view.size * 0.04)
             y: -0.08
@@ -95,6 +129,7 @@ Item {
     // ---- catalogue -----------------------------------------------------------------------------
     Rectangle {
         id: sidebar
+        visible: !showcase.captureIcons
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
         width: 360
         color: "#e01b1d22"

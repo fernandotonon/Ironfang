@@ -3,18 +3,18 @@
 
 var assets = {
   "goblin": {
-    "verts": 10906,
-    "tris": 9964,
-    "skeleton": "",
-    "bones": 62,
+    "verts": 9619,
+    "tris": 8894,
+    "skeleton": "Goblin.skeleton (47 bones)",
+    "bones": 47,
     "name": "Goblin",
     "source": "assets/source-images/Goblin.png",
     "exported": "assets/exported/Goblin/Goblin.glb",
     "runtime": "assets/runtime/goblin/Goblin.qml",
     "textures": [
-      "qtmesh_gen3d_2_1788575330441_diffuse.png",
-      "qtmesh_gen3d_2_1788575330441_normal.png",
-      "qtmesh_gen3d_2_1788575330441_roughness.png"
+      "qtmesh_gen3d_1_1794035370190_diffuse.png",
+      "qtmesh_gen3d_1_1794035370190_normal.png",
+      "qtmesh_gen3d_1_1794035370190_roughness.png"
     ],
     "clips": [
       "Attack",
@@ -29,18 +29,18 @@ var assets = {
     "status": "QtMeshEditor-generated"
   },
   "orc": {
-    "verts": 11043,
-    "tris": 9910,
-    "skeleton": "",
-    "bones": 20,
+    "verts": 10408,
+    "tris": 9726,
+    "skeleton": "Orc.skeleton (29 bones)",
+    "bones": 65,
     "name": "Orc",
     "source": "assets/source-images/Orc.png",
     "exported": "assets/exported/Orc/Orc.glb",
     "runtime": "assets/runtime/orc/Orc.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788603671564_diffuse.png",
-      "qtmesh_gen3d_1_1788603671564_normal.png",
-      "qtmesh_gen3d_1_1788603671564_roughness.png"
+      "qtmesh_gen3d_1_1794036832806_diffuse.png",
+      "qtmesh_gen3d_1_1794036832806_normal.png",
+      "qtmesh_gen3d_1_1794036832806_roughness.png"
     ],
     "clips": [
       "Attack",
@@ -54,18 +54,18 @@ var assets = {
     "status": "QtMeshEditor-generated"
   },
   "orc_archer": {
-    "verts": 10539,
-    "tris": 9918,
-    "skeleton": "",
-    "bones": 64,
+    "verts": 10003,
+    "tris": 9550,
+    "skeleton": "Orc Archer.skeleton (65 bones)",
+    "bones": 60,
     "name": "Orc Archer",
     "source": "assets/source-images/Orc Archer.png",
     "exported": "assets/exported/Orc Archer/Orc Archer.glb",
     "runtime": "assets/runtime/orc_archer/OrcArcher.qml",
     "textures": [
-      "qtmesh_gen3d_3_1788580202226_diffuse.png",
-      "qtmesh_gen3d_3_1788580202226_normal.png",
-      "qtmesh_gen3d_3_1788580202226_roughness.png"
+      "qtmesh_gen3d_1_1794037466874_diffuse.png",
+      "qtmesh_gen3d_1_1794037466874_normal.png",
+      "qtmesh_gen3d_1_1794037466874_roughness.png"
     ],
     "clips": [
       "Attack",
@@ -79,18 +79,18 @@ var assets = {
     "status": "QtMeshEditor-generated"
   },
   "ogre": {
-    "verts": 11292,
-    "tris": 9852,
-    "skeleton": "",
-    "bones": 20,
+    "verts": 10379,
+    "tris": 9106,
+    "skeleton": "Ogre.skeleton (29 bones)",
+    "bones": 47,
     "name": "Ogre",
     "source": "assets/source-images/Ogre.png",
     "exported": "assets/exported/Ogre/Ogre.glb",
     "runtime": "assets/runtime/ogre/Ogre.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788603161353_diffuse.png",
-      "qtmesh_gen3d_1_1788603161353_normal.png",
-      "qtmesh_gen3d_1_1788603161353_roughness.png"
+      "qtmesh_gen3d_1_1794044196540_diffuse.png",
+      "qtmesh_gen3d_1_1794044196540_normal.png",
+      "qtmesh_gen3d_1_1794044196540_roughness.png"
     ],
     "clips": [
       "Attack",
@@ -104,8 +104,8 @@ var assets = {
     "status": "QtMeshEditor-generated"
   },
   "clan_fortress": {
-    "verts": 15554,
-    "tris": 9828,
+    "verts": 12680,
+    "tris": 8692,
     "skeleton": "",
     "bones": 0,
     "name": "Clan Fortress",
@@ -113,17 +113,17 @@ var assets = {
     "exported": "assets/exported/Clan Fortress/Clan Fortress.glb",
     "runtime": "assets/runtime/clan_fortress/ClanFortress.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788604320591_diffuse.png",
-      "qtmesh_gen3d_1_1788604320591_normal.png",
-      "qtmesh_gen3d_1_1788604320591_roughness.png"
+      "qtmesh_gen3d_1_1794059989547_diffuse.png",
+      "qtmesh_gen3d_1_1794059989547_normal.png",
+      "qtmesh_gen3d_1_1794059989547_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "war_foundry": {
-    "verts": 14664,
-    "tris": 9930,
+    "verts": 12787,
+    "tris": 8863,
     "skeleton": "",
     "bones": 0,
     "name": "War Foundry",
@@ -131,17 +131,17 @@ var assets = {
     "exported": "assets/exported/War Foundry/War Foundry.glb",
     "runtime": "assets/runtime/war_foundry/WarFoundry.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788604883446_diffuse.png",
-      "qtmesh_gen3d_1_1788604883446_normal.png",
-      "qtmesh_gen3d_1_1788604883446_roughness.png"
+      "qtmesh_gen3d_1_1794164900728_diffuse.png",
+      "qtmesh_gen3d_1_1794164900728_normal.png",
+      "qtmesh_gen3d_1_1794164900728_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "iron_deposit": {
-    "verts": 12867,
-    "tris": 9998,
+    "verts": 9724,
+    "tris": 8264,
     "skeleton": "",
     "bones": 0,
     "name": "Iron Deposit",
@@ -149,17 +149,17 @@ var assets = {
     "exported": "assets/exported/Iron Deposit/Iron Deposit.glb",
     "runtime": "assets/runtime/iron_deposit/IronDeposit.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788606390803_diffuse.png",
-      "qtmesh_gen3d_1_1788606390803_normal.png",
-      "qtmesh_gen3d_1_1788606390803_roughness.png"
+      "qtmesh_gen3d_1_1794109139552_diffuse.png",
+      "qtmesh_gen3d_1_1794109139552_normal.png",
+      "qtmesh_gen3d_1_1794109139552_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "large_rocks": {
-    "verts": 12844,
-    "tris": 9842,
+    "verts": 8199,
+    "tris": 9948,
     "skeleton": "",
     "bones": 0,
     "name": "Large Rocks",
@@ -167,17 +167,17 @@ var assets = {
     "exported": "assets/exported/Large Rocks/Large Rocks.glb",
     "runtime": "assets/runtime/large_rocks/LargeRocks.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788607383666_diffuse.png",
-      "qtmesh_gen3d_1_1788607383666_normal.png",
-      "qtmesh_gen3d_1_1788607383666_roughness.png"
+      "qtmesh_gen3d_1_1794114371720_diffuse.png",
+      "qtmesh_gen3d_1_1794114371720_normal.png",
+      "qtmesh_gen3d_1_1794114371720_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "small_rocks": {
-    "verts": 10963,
-    "tris": 9920,
+    "verts": 6324,
+    "tris": 9952,
     "skeleton": "",
     "bones": 0,
     "name": "Small Rocks",
@@ -185,17 +185,17 @@ var assets = {
     "exported": "assets/exported/Small Rocks/Small Rocks.glb",
     "runtime": "assets/runtime/small_rocks/SmallRocks.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788607997570_diffuse.png",
-      "qtmesh_gen3d_1_1788607997570_normal.png",
-      "qtmesh_gen3d_1_1788607997570_roughness.png"
+      "qtmesh_gen3d_1_1794159671775_diffuse.png",
+      "qtmesh_gen3d_1_1794159671775_normal.png",
+      "qtmesh_gen3d_1_1794159671775_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "dead_tree": {
-    "verts": 10380,
-    "tris": 9955,
+    "verts": 9231,
+    "tris": 7912,
     "skeleton": "",
     "bones": 0,
     "name": "Dead Ironwood tree",
@@ -203,17 +203,17 @@ var assets = {
     "exported": "assets/exported/Dead Ironwood tree/Dead Ironwood tree.glb",
     "runtime": "assets/runtime/dead_tree/DeadIronwoodtree.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788608453576_diffuse.png",
-      "qtmesh_gen3d_1_1788608453576_normal.png",
-      "qtmesh_gen3d_1_1788608453576_roughness.png"
+      "qtmesh_gen3d_1_1794099313685_diffuse.png",
+      "qtmesh_gen3d_1_1794099313685_normal.png",
+      "qtmesh_gen3d_1_1794099313685_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "broken_cart": {
-    "verts": 13660,
-    "tris": 9906,
+    "verts": 8409,
+    "tris": 8557,
     "skeleton": "",
     "bones": 0,
     "name": "Broken Cart",
@@ -221,17 +221,17 @@ var assets = {
     "exported": "assets/exported/Broken Cart/Broken Cart.glb",
     "runtime": "assets/runtime/broken_cart/BrokenCart.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788609127455_diffuse.png",
-      "qtmesh_gen3d_1_1788609127455_normal.png",
-      "qtmesh_gen3d_1_1788609127455_roughness.png"
+      "textureData.png",
+      "textureData7.png",
+      "textureData9.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "arrow": {
-    "verts": 8366,
-    "tris": 9990,
+    "verts": 13013,
+    "tris": 10926,
     "skeleton": "",
     "bones": 0,
     "name": "Arrow",
@@ -239,17 +239,17 @@ var assets = {
     "exported": "assets/exported/Arrow/Arrow.glb",
     "runtime": "assets/runtime/arrow/Arrow.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788609456452_diffuse.png",
-      "qtmesh_gen3d_1_1788609456452_normal.png",
-      "qtmesh_gen3d_1_1788609456452_roughness.png"
+      "qtmesh_gen3d_1_1794067089123_diffuse.png",
+      "qtmesh_gen3d_1_1794067089123_normal.png",
+      "qtmesh_gen3d_1_1794067089123_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "bloodmaw_outpost": {
-    "verts": 15533,
-    "tris": 9940,
+    "verts": 12851,
+    "tris": 8890,
     "skeleton": "",
     "bones": 0,
     "name": "Bloodmaw Outpost",
@@ -257,17 +257,17 @@ var assets = {
     "exported": "assets/exported/Bloodmaw Outpost/Bloodmaw Outpost.glb",
     "runtime": "assets/runtime/bloodmaw_outpost/BloodmawOutpost.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788762287542_diffuse.png",
-      "qtmesh_gen3d_1_1788762287542_normal.png",
-      "qtmesh_gen3d_1_1788762287542_roughness.png"
+      "qtmesh_gen3d_1_1794089718269_diffuse.png",
+      "qtmesh_gen3d_1_1794089718269_normal.png",
+      "qtmesh_gen3d_1_1794089718269_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "bloodmaw_fortress": {
-    "verts": 16359,
-    "tris": 9758,
+    "verts": 12733,
+    "tris": 8492,
     "skeleton": "",
     "bones": 0,
     "name": "Bloodmaw Fortress",
@@ -275,17 +275,17 @@ var assets = {
     "exported": "assets/exported/Bloodmaw Fortress/Bloodmaw Fortress.glb",
     "runtime": "assets/runtime/bloodmaw_fortress/BloodmawFortress.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788764606997_diffuse.png",
-      "qtmesh_gen3d_1_1788764606997_normal.png",
-      "qtmesh_gen3d_1_1788764606997_roughness.png"
+      "qtmesh_gen3d_1_1794083504253_diffuse.png",
+      "qtmesh_gen3d_1_1794083504253_normal.png",
+      "qtmesh_gen3d_1_1794083504253_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "watchtower": {
-    "verts": 14138,
-    "tris": 9998,
+    "verts": 12859,
+    "tris": 9560,
     "skeleton": "",
     "bones": 0,
     "name": "Watchtower",
@@ -293,17 +293,17 @@ var assets = {
     "exported": "assets/exported/Watchtower/Watchtower.glb",
     "runtime": "assets/runtime/watchtower/Watchtower.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788762603858_diffuse.png",
-      "qtmesh_gen3d_1_1788762603858_normal.png",
-      "qtmesh_gen3d_1_1788762603858_roughness.png"
+      "qtmesh_gen3d_1_1794166194170_diffuse.png",
+      "qtmesh_gen3d_1_1794166194170_normal.png",
+      "qtmesh_gen3d_1_1794166194170_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "gate": {
-    "verts": 11420,
-    "tris": 10000,
+    "verts": 15424,
+    "tris": 11669,
     "skeleton": "",
     "bones": 0,
     "name": "Bloodmaw Gate",
@@ -311,17 +311,17 @@ var assets = {
     "exported": "assets/exported/Bloodmaw Gate/Bloodmaw Gate.glb",
     "runtime": "assets/runtime/gate/BloodmawGate.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788762833035_diffuse.png",
-      "qtmesh_gen3d_1_1788762833035_normal.png",
-      "qtmesh_gen3d_1_1788762833035_roughness.png"
+      "qtmesh_gen3d_1_1794084140661_diffuse.png",
+      "qtmesh_gen3d_1_1794084140661_normal.png",
+      "qtmesh_gen3d_1_1794084140661_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "prisoner_cage": {
-    "verts": 12751,
-    "tris": 9972,
+    "verts": 10983,
+    "tris": 9005,
     "skeleton": "",
     "bones": 0,
     "name": "Prisoner Cage",
@@ -329,17 +329,17 @@ var assets = {
     "exported": "assets/exported/Prisoner Cage/Prisoner Cage.glb",
     "runtime": "assets/runtime/prisoner_cage/PrisonerCage.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788763477028_diffuse.png",
-      "qtmesh_gen3d_1_1788763477028_normal.png",
-      "qtmesh_gen3d_1_1788763477028_roughness.png"
+      "qtmesh_gen3d_1_1794142800443_diffuse.png",
+      "qtmesh_gen3d_1_1794142800443_normal.png",
+      "qtmesh_gen3d_1_1794142800443_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "steam_vent": {
-    "verts": 13840,
-    "tris": 9760,
+    "verts": 10223,
+    "tris": 8124,
     "skeleton": "",
     "bones": 0,
     "name": "Steam Vent",
@@ -347,17 +347,17 @@ var assets = {
     "exported": "assets/exported/Steam Vent/Steam Vent.glb",
     "runtime": "assets/runtime/steam_vent/SteamVent.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788763847895_diffuse.png",
-      "qtmesh_gen3d_1_1788763847895_normal.png",
-      "qtmesh_gen3d_1_1788763847895_roughness.png"
+      "qtmesh_gen3d_1_1794163129588_diffuse.png",
+      "qtmesh_gen3d_1_1794163129588_normal.png",
+      "qtmesh_gen3d_1_1794163129588_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "ruined_foundry": {
-    "verts": 15983,
-    "tris": 9802,
+    "verts": 12023,
+    "tris": 8395,
     "skeleton": "",
     "bones": 0,
     "name": "Ruined Foundry",
@@ -365,17 +365,17 @@ var assets = {
     "exported": "assets/exported/Ruined Foundry/Ruined Foundry.glb",
     "runtime": "assets/runtime/ruined_foundry/RuinedFoundry.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788764215166_diffuse.png",
-      "qtmesh_gen3d_1_1788764215166_normal.png",
-      "qtmesh_gen3d_1_1788764215166_roughness.png"
+      "qtmesh_gen3d_1_1794156966289_diffuse.png",
+      "qtmesh_gen3d_1_1794156966289_normal.png",
+      "qtmesh_gen3d_1_1794156966289_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",
     "status": "QtMeshEditor-generated"
   },
   "iron_crown": {
-    "verts": 11952,
-    "tris": 9906,
+    "verts": 12032,
+    "tris": 10163,
     "skeleton": "",
     "bones": 0,
     "name": "Iron Crown",
@@ -383,9 +383,9 @@ var assets = {
     "exported": "assets/exported/Iron Crown/Iron Crown.glb",
     "runtime": "assets/runtime/iron_crown/IronCrown.qml",
     "textures": [
-      "qtmesh_gen3d_1_1788764881892_diffuse.png",
-      "qtmesh_gen3d_1_1788764881892_normal.png",
-      "qtmesh_gen3d_1_1788764881892_roughness.png"
+      "qtmesh_gen3d_1_1794106094488_diffuse.png",
+      "qtmesh_gen3d_1_1794106094488_normal.png",
+      "qtmesh_gen3d_1_1794106094488_roughness.png"
     ],
     "clips": [],
     "format": "GLB (QtMeshEditor) → balsam .mesh + QML",

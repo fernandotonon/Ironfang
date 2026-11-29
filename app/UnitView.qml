@@ -2,6 +2,7 @@
 // Simulation state lives here as plain properties written by the JS systems (Steering, Gather,
 // Combat); the Node's x/z are the ground-plane position in metres (y stays 0).
 import QtQuick
+import "scripts/Tactics.js" as Tactics
 import QtQuick3D
 import Clayground.Canvas3D
 import Clayground.Lab
@@ -13,12 +14,15 @@ Node {
     property int entityId: -1
     property alias unitId: root.entityId
     property string typeId: "orc_warrior"
+    property string nameKey: ""
+    property real visualScale: 1
     property string tag: ""                  // mission tag (docs/mission-format.md), "" for anonymous entities
     property var typeDef: ({})               // Assets.units entry
     property var stats: ({})                 // Balance.units entry
     readonly property bool isUnit: true
     readonly property bool isBuilding: false
     property string team: "player"           // player | enemy
+    property bool highContrast: false
     property bool useModel: true
     property string assetBase: ""
 
@@ -39,11 +43,21 @@ Node {
     property string order: "idle"             // idle | move | attack | gather | attackMove
     property var target: null                 // attack target (unit or building)
     property var orderPoint: null             // {x,z} destination of a move order
+    property int experience: 0
+    property real abilityCooldown: 0
+    property real abilityActive: 0
     property real cooldown: 0
     property real repathTimer: 0
+    property var guardOrigin: null
+    property var escortTarget: null
+    property bool returning: false
+    property real blockedFor: 0
+    property int patrolIndex: 0
+    property real patrolTimer: 0
     property var chaseOrigin: null
     property bool autoAcquired: false         // target came from auto-acquire (leashed)
     property var primaryTarget: null          // attack-move: the destination target to return to
+    property bool waveEligible: false
     property bool inWave: false               // enemy units that were sent to attack
     // gathering (workers)
     property real carried: 0
@@ -92,6 +106,7 @@ Node {
     }
 
     function arrive() {
+        Tactics.arrived(root)
         path = []
         pathIndex = 0
         if (clip === "Walk") play("Idle")
@@ -116,8 +131,8 @@ Node {
     }
 
     readonly property real bodyHeight: (typeDef.scale || 1.0) * (typeDef.footOffset ? 2 * typeDef.footOffset : 1.0)
-    readonly property real modelScale: typeDef.scale !== undefined ? typeDef.scale : 1.0
-    readonly property color teamColor: team === "enemy" ? "#c9432e" : "#e0b24a"
+    readonly property real modelScale: (typeDef.scale !== undefined ? typeDef.scale : 1.0) * visualScale
+    readonly property color teamColor: team === "enemy" ? (highContrast ? "#ffb057" : "#c9432e") : team === "neutral" ? "#9a9d8e" : (highContrast ? "#6fe7ff" : "#e0b24a")
 
     // ---- the model ------------------------------------------------------------------------
     Loader3D {

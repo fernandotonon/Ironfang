@@ -9,24 +9,30 @@ image, rigged and animated with [QtMeshEditor](https://github.com/fernandotonon/
 then played by a game built on [Clayground](https://github.com/MisterGC/clayground)
 (Qt 6 / QML / Qt Quick 3D).
 
-> **Project status: playable vertical slice** (Milestones 0–4 done, 5 in progress). Play it at
-> **https://fernandotonon.github.io/Ironfang/** — feasibility: [`docs/feasibility-report.md`](docs/feasibility-report.md),
-> design: [`docs/architecture.md`](docs/architecture.md), numbers: [`docs/balancing.md`](docs/balancing.md).
->
-> **In progress — Ironfang: The Broken Crown**, the commercial expansion (seven-mission campaign,
-> Survival, achievements, QtMesh Games integration). Scope: [`docs/product-scope.md`](docs/product-scope.md),
-> story: [`docs/story-and-campaign.md`](docs/story-and-campaign.md), plan and milestone log:
-> [`docs/broken-crown-plan.md`](docs/broken-crown-plan.md). Done so far: M1 mission foundation
-> ([`docs/mission-format.md`](docs/mission-format.md); the original level is `app/missions/classic_siege.js`)
-> M2 campaign shell (main menu, campaign map, briefing, results, saves
-> [`docs/save-format.md`](docs/save-format.md), Story/Warrior/Warchief, English + Brazilian
-> Portuguese [`docs/localization.md`](docs/localization.md)) and M3 (contextual tutorial and
-> campaign Missions 1–3 with medals and optional objectives). Missing art is tracked in
-> [`docs/asset-requests.md`](docs/asset-requests.md). Next gate: external playtesting of
-> Missions 1–3 before Milestone 4 (abilities, veterancy, repair, gates).
->
-> Debug flags: `--autotest` (Classic Siege scripted match), `--autotest-m1` (Mission 1 end to
-> end, prints the results record), `--smoke <missionId>` (load a mission, log its state, quit).
+The Broken Crown refinement adds a seven-mission campaign, comic portrait dialogue with
+Rukhar, Grizzle, Brakka and Varkul, an illustrated ending, contextual abilities, veterancy
+and resumable phase checkpoints. Selection/production icons, detailed terrain, a tactical
+map and a closer camera (16–44 m, starting at 30 m) make the battlefield easier to read.
+Settings include key remapping, text scaling and camera sensitivity.
+
+**Local implementation status:** campaign content and refinement systems are implemented;
+external playtesting, balance and release polish remain. The published build at
+https://fernandotonon.github.io/Ironfang/ may precede these local changes.
+See [implementation and verification](docs/refinement-plan.md),
+[art direction and generation prompts](docs/portrait-art-direction.md),
+[save format](docs/save-format.md) and [original expansion scope](docs/product-scope.md).
+Survival, achievements, Codex and platform integration remain future scope.
+
+Store media: [gameplay GIF, MP4 and capture instructions](marketing/steam/README.md).
+
+Combat commands: **R**, then click, orders attack-move (also available in the HUD);
+right-click a friendly unit with soldiers selected to escort it. Movement completion,
+local assistance, enemy patrols and wave recruitment have received a tactical pass.
+[Progression, garrisoned towers and next-chapter design](docs/tactical-expansion-plan.md).
+
+Debug flags: `--autotest` (Classic Siege), `--autotest-m1`, `--autotest-campaign`
+(later-campaign state acceptance), `--smoke <missionId>`, `--benchmark40` and
+`--refine-shots`. Automated runs use transient saves by default.
 
 **The match:** select goblin workers and send them to an iron deposit; spend iron at the Clan
 Fortress (workers) and the War Foundry (warriors, archers, an ogre); hold off the enemy waves;

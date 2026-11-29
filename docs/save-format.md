@@ -46,7 +46,16 @@ default document (logged as a warning). Writes report failure through `Storage.l
   the shapes are reserved now so no migration is needed for them.
 
 Written automatically after every finished mission (`IronfangGame.endMatch`) and after
-Reset Progress. Checkpoint saves (M5) will add a `checkpoint` section.
+Reset Progress. Phase checkpoints now add a nullable `checkpoint` section. `app/scripts/Checkpoint.js`
+uses battle snapshot version 2 and a mission/balance signature to reject incompatible snapshots.
+Snapshots contain stable entity IDs and reconstructed references, queues, orders, combat
+state, objectives, trigger state, economy/AI, dialogue, projectiles and camera. Later missions
+save at authored phase boundaries. Defeat preserves a checkpoint; victory for that mission
+and Reset Progress clear it. Resume is offered only for a compatible snapshot.
+
+Test flags use transient storage by default. `--save-location=file:///.../test.ini` explicitly
+selects isolated persistent desktop storage for cross-process verification. Never point
+acceptance tests at a player's normal preferences.
 
 ## `settings` (schema 1)
 
@@ -55,7 +64,7 @@ Reset Progress. Checkpoint saves (M5) will add a `checkpoint` section.
   "version": 1, "savedAt": "...",
   "language": "pt_BR",
   "audio": { "master": 1.0, "music": 0.35, "effects": 0.8, "voice": 1.0, "muteUnfocused": true },
-  "controls": { "cameraSpeed": 1.0, "zoomSensitivity": 1.0, "edgeScroll": true, "cameraShake": true },
+  "controls": { "cameraSpeed": 1.0, "zoomSensitivity": 1.0, "edgeScroll": true, "keyBindings": { "up": 87, "down": 83, "left": 65, "right": 68, "pause": 80, "home": 32, "ability": 81, "stop": 88 } },
   "accessibility": { "subtitles": true, "textSpeed": 1.0, "uiScale": 1.0, "reducedShake": false, "highContrastSelection": false, "colorBlindIndicators": false },
   "display": { "mode": "windowed", "preset": "high" }
 }
@@ -83,3 +92,12 @@ Progress does not touch settings.
 2. Add `MIGRATIONS.progress[old]` / `MIGRATIONS.settings[old]` functions that transform the
    document to `old + 1` and set `version`.
 3. Add a test in `tests/tst_save.qml` that feeds an old document and checks the result.
+
+Visible settings currently implement language, audio, edge scroll, camera/zoom sensitivity,
+key remapping, UI scale and high-contrast selection. Other stored fields are reserved and
+are not advertised as functional controls. Key conflicts swap actions; Escape is reserved.
+
+Tactical snapshots also store guard origins, patrol timers, reinforcement eligibility and
+stable `escortTargetId` references. The combat-rule update invalidates earlier battle
+snapshots; campaign medals, completion and preferences remain in the existing progress/
+settings schema. Newly added key bindings are filled with free defaults for older settings.

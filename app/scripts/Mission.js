@@ -42,13 +42,13 @@ function kindOf(type) {
 
 var EVENT_CONDITIONS = ["missionStarted", "missionEnded", "entityDestroyed", "unitProduced", "entitySelected",
                         "objectiveCompleted", "objectiveFailed", "objectiveAdded", "waveLaunched", "waveCompleted",
-                        "buildingActivated", "dialogueCompleted", "checkpointReached",
+                        "abilityUsed", "buildingActivated", "entityOwnerChanged", "dialogueCompleted", "checkpointReached",
                         "cameraMoved", "orderIssued", "resourceDeposited", "productionQueued", "tutorialStep", "tutorialFinished"]
 var POLLED_CONDITIONS = ["timerElapsed", "resourceReached", "unitCountReached",
-                         "unitEnteredRegion", "unitLeftRegion"]
+                         "unitEnteredRegion", "unitLeftRegion", "enemyDefeated"]
 var ACTIONS = ["message", "playAudio", "completeObjective", "failObjective", "addObjective",
                "progressObjective", "spawnUnits", "startWave", "addResources", "endMission",
-               "showDialogue", "revealArea", "enableProduction", "unlockAbility", "activateCheckpoint"]
+               "showDialogue", "revealArea", "enableProduction", "unlockAbility", "activateCheckpoint", "setOwner", "removeObstacle"]
 
 function validate(def) {
     var errors = []
@@ -85,6 +85,11 @@ function validate(def) {
         if (!t.when || !t.when.type) { errors.push(where + ": missing when.type"); return }
         if (EVENT_CONDITIONS.indexOf(t.when.type) < 0 && POLLED_CONDITIONS.indexOf(t.when.type) < 0) errors.push(where + ": unknown condition '" + t.when.type + "'")
         if (t.when.tag && !tags[t.when.tag]) errors.push(where + ": tag '" + t.when.tag + "' not found")
+        if (t.when.type === "enemyDefeated") {
+            if (!t.when.tag) errors.push(where + ": enemyDefeated requires a producer tag")
+            if (!Array.isArray(t.when.protect) || !t.when.protect.length) errors.push(where + ": enemyDefeated requires protected tags")
+            else for (const tag of t.when.protect) if (!tags[tag]) errors.push(where + ": protected tag '" + tag + "' not found")
+        }
         if (!Array.isArray(t.actions) || t.actions.length === 0) { errors.push(where + ": no actions"); return }
         t.actions.forEach(function(a, j) {
             if (!a || ACTIONS.indexOf(a.type) < 0) { errors.push(where + ".actions[" + j + "]: unknown action '" + (a && a.type) + "'"); return }
@@ -127,6 +132,7 @@ function load(def, difficultyName) {
     if (!ironOverridden && m.player && m.player.iron !== undefined) m.player.iron = Math.round(m.player.iron * m.difficultyValues.startIronScale)
     m.format = m.format || FORMAT
     m.kind = m.kind || "scenario"
+    m.abilities = m.abilities !== false
     m.title = m.title || m.id
     m.description = m.description || ""
     m.map.camera = merge({ x: m.map.size / 2, z: m.map.size / 2, yaw: 0, pitch: 52, distance: 42 }, m.map.camera || {})
@@ -134,7 +140,12 @@ function load(def, difficultyName) {
     if (m.enemy) m.enemy = merge({ producer: null, target: null, waves: {} }, m.enemy)
     else m.enemy = null
     m.objectives = (m.objectives || []).map(function(o) {
-        return merge({ primary: !o.optional, optional: false, hidden: false, internal: false, progress: null, completeOnVictory: null }, o)
+        const out = merge({ primary: !o.optional, optional: false, hidden: false, internal: false, progress: null, completeOnVictory: null, textArgs: {} }, o)
+        if (out.completeOnVictory && out.completeOnVictory.type === "timeAtMost") {
+            const seconds = Math.round(out.completeOnVictory.seconds * m.difficultyValues.timerScale)
+            out.textArgs.time = Math.floor(seconds / 60) + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60
+        }
+        return out
     })
     m.triggers = (m.triggers || []).map(function(t, i) {
         return merge({ id: "trigger_" + i, repeat: false, actions: [] }, t)

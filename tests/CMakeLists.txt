@@ -10,3 +10,9 @@ find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME IronfangLocalization COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/scripts/check-i18n.py)
 endif()
+
+find_program(IRONFANG_NODE_EXECUTABLE node)
+if(IRONFANG_NODE_EXECUTABLE)
+    add_test(NAME IronfangAssetPreloader
+        COMMAND ${IRONFANG_NODE_EXECUTABLE} --test ${CMAKE_CURRENT_SOURCE_DIR}/test-asset-preloader.mjs)
+endif()

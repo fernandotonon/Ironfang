@@ -104,3 +104,46 @@ is called done. Items marked *(M1+)* are not exercised by the Milestone 0 spike 
 ## Static deployment
 - [ ] `deploy/multithread/` copied to a plain static host (GitHub Pages) loads with `coi-serviceworker.js` (one automatic reload on first visit), and assets (`.mesh`, `.png`, `.qad`) all load (no 404s in the network tab).
 - [ ] Optional: the same QML + `assets/` next to the Clayground Web Runtime starter (`clayground-starter.zip`) — expected to fail on skeletal animation until the runtime links `QtQuick.Timeline` / `QtQuick3D.AssetUtils` (see feasibility report).
+
+## Tactical pass (2026-11-09)
+
+- Move a soldier next to a hostile, let it arrive, and confirm it engages without another click.
+- Give a retreat move through contact: units may strike targets in reach, but keep moving.
+- Press the configured Attack-move key (default R), click ground, and verify interception,
+  combat and route resumption. Escape/right-click cancels targeting; holding R must not toggle it.
+- Select soldiers and right-click a friendly worker. Move the worker; escorts follow and defend,
+  then return after an ambush. Test worker death and checkpoint save/resume during escort.
+- Confirm explicit focus-fire orders remain on their target, and captured allies stop being targets.
+- Observe mine/warden defenders patrol locally without leaving their mission region. Attack a
+  guard and check nearby allies respond; kite them beyond their leash and check they return.
+- Observe a full reinforcement raid while static mission guards stay at their posts. Compare
+  Story/Warrior/Warchief interval and squad growth, especially M3's authored wave growth.
+- Review the tutorial alongside wrapped objectives at 960×640 and 125% Portuguese text scale.
+- Balance-play all missions without upgrades; Renown/tower/caravan additions are still planned.
+
+Automated acceptance: `--autotest-tactics` (transient saves); campaign state acceptance:
+`--autotest-campaign`. These scripts do not replace unaided human playtesting.
+
+## Mission 3 counterattack regression (2026-11-10)
+
+- Destroy the northern fortress before the first wave, clear remaining troops and retain both
+  friendly buildings: victory must occur without waiting for waves or an unspawned leader.
+- Repeat after a raid launches: surviving enemy units must block victory until eliminated.
+- Lose the Foundry or Clan Fortress while clearing enemies: the result must remain defeat.
+- Keep the enemy fortress intact, repel five waves and defeat the assault leader: the original
+  defensive victory route must still work. Overlapping cleared waves each count once.
+- Verify the updated briefing/alternate objective and generic victory text in all languages.
+- Automated state acceptance: `--autotest-m3` (transient saves, all three rush difficulties,
+  live survivors, overlapping waves, protected-building loss and normal defense).
+
+## Dialogue dismissal/history (2026-11-10)
+
+- Click outside an open dialogue with either mouse button: close the panel and deliver that
+  same input to the battlefield/HUD (selection, rally orders and pause must remain usable).
+- Click inside the dialogue: retain the panel unless Next/Dismiss closes its last line.
+- Use the Dialogue header button to close and reopen a single-message log: Back stays hidden.
+- With multiple historical messages, Back hides at the first entry and returns on later ones.
+- Replaying and closing historical messages must not emit live dialogue completion twice.
+
+Regression coverage includes real Qt mouse events and a browser click sequence for outside,
+reopen, inside and right-click dismissal. All 25 CTest entries pass; both builds succeed.

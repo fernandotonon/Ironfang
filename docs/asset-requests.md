@@ -10,14 +10,16 @@ Status: ☐ requested · ◐ source image available · ● generated and in game
 
 ## 2D — illustrations and portraits
 
-| Asset | Used by | Placeholder today | Status |
-|---|---|---|---|
-| Mission illustrations ×7 (`m1`…`m7`, 16:9, ≥ 1280 px) | briefing screen, loading narration | dark panel with the mission number (`Frontend.qml`, briefing) | m1 ● (`assets/runtime/illustrations/m1_embers.jpg`), m4 ◐ (`m4_ashlands.jpg`, mission not authored yet), m2 m3 m5 m6 m7 ☐ |
-| Epilogue illustration (Rukhar restoring the fractured crown) | campaign end | — (M5) | ☐ |
-| Campaign map background (Karag Vorn / Ashlands region) | campaign map screen | vertical mission list | ☐ |
-| Portraits: Rukhar, Gorvak, Bloodmaw commander, goblin foreman, ogre matriarch (square, ≥ 512 px) | dialogue (M5), codex | speaker name prefix in the HUD flash | ☐ |
-| Main-menu key art (optional) | main menu background | radial gradient | ☐ |
-| Medal icons iron / steel / gold (optional) | results, campaign map | coloured dots | ☐ |
+2026-11-09 status: all seven missions and Classic Siege skirmish have briefing art and the campaign has an illustrated
+epilogue. Rukhar, Grizzle, Brakka and Varkul have matching dialogue portraits. Gorvak remains
+backstory and requires no portrait in current scenes. Menu and campaign screens reuse mission
+art; medals use the existing graphic system. A dedicated painted campaign map is optional.
+
+Generated originals live under `assets/source-images/portraits/` and
+`assets/source-images/illustrations/`; optimized game files are under `assets/runtime/`.
+[Art direction and exact prompts](portrait-art-direction.md) document provenance and style.
+Nineteen UI icons are rendered from the actual game models. **No additional 3D source images
+are needed for the implemented campaign.** The following inventory records existing models.
 
 ## 3D — new models (concept image → QtMeshEditor)
 

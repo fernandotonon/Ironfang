@@ -15,3 +15,9 @@ assets/qtmesh-projects/logs/
 autotest-*.png
 ironfang-shot-*.png
 smoke-*.png
+
+# QtMeshEditor regeneration workdir (scripts/regen-assets-v2.sh); promote finals to exported/rigged/runtime
+assets/regen/
+
+# Local regeneration backups
+assets/qtmesh-projects/backups/

@@ -13,6 +13,12 @@ import "scripts/Steering.js" as Steer
 import "scripts/Economy.js" as Economy
 import "scripts/Production.js" as Production
 import "scripts/Combat.js" as Combat
+import "scripts/Tactics.js" as Tactics
+import "scripts/Environment.js" as Environment
+import "scripts/Abilities.js" as Abilities
+import "scripts/CampaignSmoke.js" as CampaignSmoke
+import "scripts/Checkpoint.js" as Checkpoint
+import "scripts/Controls.js" as Controls
 import "scripts/Gather.js" as Gather
 import "scripts/EnemyAI.js" as EnemyAI
 import "scripts/Touch.js" as Touch
@@ -40,6 +46,11 @@ Item {
     // in-memory filesystem under /game/ (own build: Qt loader `preload`; Clayground Web Runtime:
     // its app shell + assets-manifest.json).
     property string assetBase: Qt.platform.os === "wasm" ? "file:///game/" : ""
+    property real cameraSpeed: 1
+    property real zoomSensitivity: 1
+    property real uiTextScale: 1
+    property bool highContrastSelection: false
+    property var keyBindings: Controls.defaultBindings()
     property string difficulty: Balance.defaultDifficulty
 
     // ---- mission ---------------------------------------------------------------------------
@@ -80,6 +91,8 @@ Item {
     property var playerFoundry: null
     property var enemyFortress: null
     property int nextEntityId: 1
+    property string notice: ""
+    property string pendingCheckpoint: ""
     property string message: ""
     property real fps: 0
     property int unitsLost: 0
@@ -105,27 +118,58 @@ Item {
         if (st.migrated) saveSettings()
         frontend.progressRev++
     }
-    function saveProgress() { if (!storage.write("progress", Save.serialize(progress))) console.warn("saving progress failed:", storage.lastError); frontend.progressRev++ }
-    function saveSettings() { if (!storage.write("settings", Save.serialize(settings))) console.warn("saving settings failed:", storage.lastError) }
+    function saveProgress() {
+        const ok = storage.write("progress", Save.serialize(progress))
+        if (!ok) { console.warn("saving progress failed:", storage.lastError); notice = Loc.tr("save.failed") }
+        frontend.progressRev++
+        return ok
+    }
+    function saveSettings() {
+        const ok = storage.write("settings", Save.serialize(settings))
+        if (!ok) { console.warn("saving settings failed:", storage.lastError); notice = Loc.tr("save.failed") }
+        return ok
+    }
     function applySettings() {
         Loc.setLanguage(Loc.resolve(settings.language || ""))
+        cameraSpeed = Math.max(0.5, Math.min(1.5, Number(settings.controls.cameraSpeed) || 1))
+        zoomSensitivity = Math.max(0.5, Math.min(1.5, Number(settings.controls.zoomSensitivity) || 1))
+        uiTextScale = Math.max(1, Math.min(1.25, Number(settings.accessibility.uiScale) || 1))
+        highContrastSelection = settings.accessibility.highContrastSelection === true
+        keyBindings = Controls.normalize(settings.controls.keyBindings)
+        world.rig.keyAway = 0; world.rig.keyRight = 0
         const a = settings.audio
         audio.sfxVolume = a.master * a.effects
         audio.musicVolume = a.master * a.music
         const args = Qt.application.arguments
         // scripted runs are silent unless --sound asks for it (browser audio verification)
         audio.soundOn = a.master > 0 && args.indexOf("--mute") < 0 && (args.indexOf("--sound") >= 0 || (!autotest && !autotestM1 && smokeMission === ""))
+        if (objectives) refreshObjectives()
+        refreshTutorial()
+        if (phase === "playing" && audio.soundOn && !audio.musicPlaying) audio.startMusic()
     }
     function resetProgress() { Campaign.resetProgress(progress); saveProgress() }
 
     // ---- startup ---------------------------------------------------------------------------
     Component.onCompleted: {
         loadSaves()
+        if (Qt.application.arguments.indexOf("--large-ui") >= 0) settings.accessibility.uiScale = 1.25
         applySettings()
-        if (autotest) startMission("classic_siege", Balance.defaultDifficulty)
+        if (Qt.application.arguments.indexOf("--checkpoint-load") >= 0) {
+            if (!restoreCheckpoint()) { console.error("CHECKPOINT-LOAD FAILED"); Qt.exit(1) }
+        }
+        else if (Qt.application.arguments.indexOf("--checkpoint-save") >= 0) startMission("m6_traitors_gate", "warrior")
+        else if (Qt.application.arguments.indexOf("--autotest-m3") >= 0) startMission("m3_hold", "warrior")
+        else if (Qt.application.arguments.indexOf("--autotest-tactics") >= 0) startMission("m2_stolen_mine", "warrior")
+        else if (Qt.application.arguments.indexOf("--steam-capture") >= 0) startMission("m5_hammerfall", "warrior")
+        else if (Qt.application.arguments.indexOf("--benchmark40") >= 0) startMission("m7_broken_crown", "warrior")
+        else if (Qt.application.arguments.indexOf("--autotest-campaign") >= 0) {
+            for (const id of ["m1_embers", "m2_stolen_mine", "m3_hold"]) progress.campaign.completed[id] = true
+            startMission("m4_ashlands", "warrior")
+        }
+        else if (autotest) startMission("classic_siege", Balance.defaultDifficulty)
         else if (autotestM1) { Campaign.resetProgress(progress); startMission("m1_embers", Balance.defaultDifficulty) }
         else if (smokeMission !== "") startMission(smokeMission, Balance.defaultDifficulty)
-        else if (Qt.application.arguments.indexOf("--showcase") >= 0) {
+        else if (Qt.application.arguments.indexOf("--showcase") >= 0 || Qt.application.arguments.indexOf("--capture-icons") >= 0) {
             phase = "showcase"
             const a = Qt.application.arguments, i = a.indexOf("--showcase")
             if (a[i + 1] && a[i + 1].indexOf("--") !== 0) { const k = showcase.entries.findIndex(e => e.id === a[i + 1]); if (k >= 0) showcase.index = k }
@@ -189,7 +233,80 @@ Item {
         if (!info || !info.definition) { console.warn("mission not available:", id); return }
         currentMissionId = id
         startMatch(diff, info.definition)
+        if (Campaign.isCampaignMission(id)) {
+            progress.campaign.started = true; progress.campaign.lastMission = id; progress.campaign.lastDifficulty = difficulty
+            saveProgress()
+        }
     }
+    function hasCheckpoint() {
+        const saved = progress.checkpoint
+        const info = saved ? Campaign.info(saved.missionId) : null
+        return !!info && !!info.definition && Checkpoint.validate(saved, info.definition)
+    }
+    function saveCheckpoint(id) {
+        const saved = Checkpoint.capture(game, id, world.rig.state(), dialogue.state)
+        if (!Checkpoint.validate(saved, missionDef)) { console.warn("checkpoint validation failed"); notice = Loc.tr("checkpoint.unavailable"); return false }
+        progress.checkpoint = saved
+        const ok = saveProgress()
+        if (ok) flash(Loc.tr("checkpoint.saved"))
+        gameEvent("checkpointReached", {id: id})
+        return ok
+    }
+    function restoreCheckpoint() {
+        if (!hasCheckpoint()) { notice = Loc.tr("checkpoint.unavailable"); return false }
+        const saved = Checkpoint.clone(progress.checkpoint)
+        startMission(saved.missionId, saved.difficulty)
+        clearWorld()
+        const entities = {}
+        for (const data of saved.buildings) {
+            const b = spawnBuilding(data.typeId, data.team, data.x, data.z, data)
+            Checkpoint.applyFields(b, data, Checkpoint.BUILDING_FIELDS)
+            entities[data.entityId] = b
+            if (b.tag === "player_fortress") playerFortress = b
+            if (b.tag === "player_foundry") playerFoundry = b
+            if (b.tag === "enemy_fortress") enemyFortress = b
+        }
+        for (const data of saved.units) {
+            const u = spawnUnit(data.typeId, data.team, data.x, data.z, data)
+            Checkpoint.applyFields(u, data, Checkpoint.UNIT_FIELDS)
+            entities[data.entityId] = u
+            u.play(u.path.length ? "Walk" : "Idle")
+        }
+        for (const data of saved.units) {
+            const u = entities[data.entityId]
+            u.escortTarget = entities[data.escortTargetId] || null
+            u.target = entities[data.targetId] || null
+            u.primaryTarget = entities[data.primaryTargetId] || null
+            u.gatherNode = entities[data.gatherNodeId] || null
+        }
+        for (const data of saved.buildings) entities[data.entityId].rallyTarget = entities[data.rallyTargetId] || null
+        for (const data of saved.projectiles) {
+            const p = projectileComp.createObject(world.projectileRoot, {x: data.x, z: data.z, y_: data.y_, damage: data.damage, speed: data.speed, target: entities[data.targetId] || null, shooter: entities[data.shooterId] || null})
+            p.aim = Qt.vector3d(data.aim.x, data.aim.y, data.aim.z)
+            p.hit.connect((target, damage, shooter) => game.dealDamage(shooter, target, damage))
+            projectiles = projectiles.concat([p])
+        }
+        if (!playerFortress) playerFortress = buildings.find(b => b.alive && b.team === "player" && b.stats.dropOff) || null
+        Checkpoint.applyFields(game, saved.counters, Checkpoint.COUNTER_FIELDS)
+        economy = Checkpoint.clone(saved.economy); iron = economy.iron; enemyAI = Checkpoint.clone(saved.enemyAI)
+        matchTime = saved.time; tutorial = Checkpoint.clone(saved.tutorial)
+        for (const data of saved.objectives) {
+            const o = Objectives.get(objectives, data.id)
+            if (o) Checkpoint.applyFields(o, data, Checkpoint.OBJECTIVE_FIELDS)
+        }
+        objectives.events = []; objectives.rev++
+        triggers.time = saved.triggers.time; triggers.fired = Checkpoint.clone(saved.triggers.fired)
+        for (const data of saved.triggers.list) {
+            const t = Triggers.find(triggers, data.id)
+            if (t) Checkpoint.applyFields(t, data, Checkpoint.TRIGGER_FIELDS)
+        }
+        dialogue.state = Checkpoint.clone(saved.dialogue) || {pending: [], history: [], index: -1}; dialogue.revision++
+        rebuildNavigation(); world.rig.applyState(saved.camera)
+        _cameraMoved = true; refreshObjectives(); refreshTutorial()
+        phase = "playing"; notice = ""; flash(Loc.tr("checkpoint.resumed"))
+        return true
+    }
+
     function quitToMenu() {
         clearWorld()
         phase = "title"
@@ -217,6 +334,8 @@ Item {
         tick = 0
         unitsLost = 0; unitsKilled = 0; unitsProduced = 0; buildingsLost = 0; buildingsDestroyed = 0
         message = ""
+        pendingCheckpoint = ""
+        dialogue.clear()
         objectives = Objectives.create(mission.objectives)
         triggers = Triggers.create(mission.triggers)
         tutorial = mission.tutorial.length ? Tutorial.create(mission.tutorial, progress.tutorial.completed) : null
@@ -228,21 +347,22 @@ Item {
         enemyCfg = mission.enemy ? Mission.enemyConfig(mission) : null
         enemyAI = enemyCfg ? EnemyAI.create(enemyCfg, difficulty) : null
         const cam = mission.map.camera
-        world.rig.applyState({ px: cam.x, py: 0, pz: cam.z, yaw: cam.yaw, pitch: cam.pitch, distance: cam.distance })
-        _camStart = { x: cam.x, z: cam.z, d: cam.distance }
+        world.rig.applyState({ px: cam.x, py: 0, pz: cam.z, yaw: cam.yaw, pitch: cam.pitch, distance: Math.min(30, cam.distance) })
+        _camStart = { x: cam.x, z: cam.z, d: world.rig.goalDistance }
         phase = "playing"
-        audio.startMusic()
+        if (!audio.musicPlaying) audio.startMusic()
         refreshObjectives()
         refreshTutorial()
         gameEvent("missionStarted", { id: mission.id })
     }
     onPhaseChanged: {
+        if (phase !== "playing") { attackMoveArmed = false; world.rig.keyAway = 0; world.rig.keyRight = 0 }
         if (phase === "paused") audio.pauseMusic()
-        else if (phase === "playing") audio.resumeMusic()
+        else if (phase === "playing") { if (audio.musicPlaying) audio.resumeMusic(); else audio.startMusic() }
         else if (phase !== "victory" && phase !== "defeat") audio.stopMusic()
         if (phase === "playing" || phase === "showcase") frontend.screen = ""
         else if (phase === "paused") frontend.screen = "paused"
-        else if (phase === "victory" || phase === "defeat") frontend.screen = "results"
+        else if (phase === "victory" || phase === "defeat") frontend.screen = phase === "victory" && currentMissionId === "m7_broken_crown" ? "epilogue" : "results"
         else if (phase === "title" && frontend.screen === "") frontend.screen = "menu"
     }
 
@@ -282,11 +402,11 @@ Item {
     // ---- entities --------------------------------------------------------------------------
     Component {
         id: unitComp
-        UnitView { camYaw: world.rig.yaw; camPitch: world.rig.pitch; useModel: game.useModels; assetBase: game.assetBase }
+        UnitView { highContrast: game.highContrastSelection; camYaw: world.rig.yaw; camPitch: world.rig.pitch; useModel: game.useModels; assetBase: game.assetBase }
     }
     Component {
         id: buildingComp
-        BuildingView { camYaw: world.rig.yaw; camPitch: world.rig.pitch; useModel: game.useModels; assetBase: game.assetBase }
+        BuildingView { highContrast: game.highContrastSelection; camYaw: world.rig.yaw; camPitch: world.rig.pitch; useModel: game.useModels; assetBase: game.assetBase }
     }
     Component {
         id: projectileComp
@@ -294,11 +414,17 @@ Item {
     }
 
     function spawnUnit(typeId, team, x, z, def) {
+        const stats = Object.assign({}, unitStatsFor(typeId, team))
+        stats.hp *= def && def.hpMultiplier ? def.hpMultiplier : 1
+        stats.damage *= def && def.damageMultiplier ? def.damageMultiplier : 1
         const u = unitComp.createObject(world.unitRoot, {
             entityId: nextEntityId++, typeId: typeId, team: team, tag: (def && def.tag) || "",
-            typeDef: Assets.unit(typeId), stats: unitStatsFor(typeId, team),
+            typeDef: Assets.unit(typeId), stats: stats,
+            nameKey: def && def.nameKey ? def.nameKey : (def && def.tag === "rukhar" ? "speaker.rukhar" : ""),
+            visualScale: def && def.visualScale ? def.visualScale : 1,
             x: x, z: z, heading: team === "enemy" ? 200 : 20
         })
+        if (team === "enemy") { u.guardOrigin = {x: x, z: z}; u.patrolIndex = u.entityId % 4; u.patrolTimer = 1 + u.entityId % 4 }
         u.moveRequested.connect(onMoveRequested)
         const list = units.slice(); list.push(u); units = list
         return u
@@ -350,9 +476,47 @@ Item {
     function unitName(t) { return Loc.has("unit." + t) ? Loc.tr("unit." + t) : (Balance.units[t] ? Balance.units[t].name : t) }
     function entityName(e) {
         if (!e) return ""
+        if (e.isUnit && e.nameKey) return Loc.trOr(e.nameKey)
         const key = (e.isUnit ? "unit." : "building.") + e.typeId
         return Loc.has(key) ? Loc.tr(key) : (e.typeDef && e.typeDef.displayName) || e.typeId
     }
+    readonly property bool abilitiesEnabled: mission !== null && mission.abilities
+    function attackDamage(attacker, target) {
+        return Combat.damageFor(attacker.stats, target) * (attacker.isUnit ? Abilities.damageMultiplier(attacker) : 1)
+    }
+    readonly property var abilityContext: ({
+        iron: () => game.economy.iron,
+        spend: (amount) => { if (!Economy.canAfford(game.economy, amount)) return false; Economy.spend(game.economy, amount); game.iron = game.economy.iron; return true },
+        repairTarget: (unit, range) => game.buildings.filter(b => b.alive && b.team === "player" && b.maxHp > 0 && b.hp < b.maxHp && Combat.gap(unit, b) <= range).sort((a,b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] || null,
+        targets: (unit, radius) => game.hostilesFor(unit).filter(t => Combat.isValidTarget(t) && Combat.gap(unit, t) <= radius),
+        damage: (unit, target, amount) => game.dealDamage(unit, target, amount)
+    })
+    function unitRank(unit) { return Abilities.rank(unit.experience || 0) }
+    function abilityDefinition(typeId) { return Abilities.definition(typeId) }
+    function abilityStatus(typeId) {
+        void tick
+        const casters = selectedPlayerUnits.filter(u => u.typeId === typeId)
+        let fallback = {ready: false, reason: "ability.unavailable", seconds: 0}
+        for (const unit of casters) {
+            const status = Abilities.status(unit, abilityContext)
+            if (status.ready) return status
+            if (!fallback.seconds || status.seconds < fallback.seconds) fallback = status
+        }
+        return fallback
+    }
+    function activateAbility(typeId) {
+        if (phase !== "playing" || !abilitiesEnabled) return
+        let used = false
+        for (const unit of selectedPlayerUnits.filter(u => u.typeId === typeId)) {
+            if (!Abilities.cast(unit, abilityContext)) continue
+            unit.play(typeId === "goblin_worker" ? "Gather" : "Attack")
+            gameEvent("abilityUsed", {unitType: typeId, tag: unit.tag})
+            if (typeId === "ironhide_ogre") world.moveMarker.showAt(unit.x, unit.z, "#f4d27c")
+            used = true
+        }
+        if (used) audio.play(typeId === "ironhide_ogre" ? "ogre_hit" : typeId === "goblin_worker" ? "deposit" : "attack_order", 0.7)
+    }
+
     function unitCost(t) { return Balance.units[t] ? Balance.units[t].cost : 0 }
     function unitBuildTime(t) { return Balance.units[t] ? Balance.units[t].buildTime : 0 }
     function queueProgress(b) { void tick; return b && b.queue ? Production.headProgress(b.queue) : 0 }
@@ -392,6 +556,7 @@ Item {
     }
 
     function setSelection(list) {
+        attackMoveArmed = false
         for (const e of selection) e.selected = false
         selection = list
         for (const e of selection) e.selected = true
@@ -477,6 +642,7 @@ Item {
             if (selectedProducer) setRally(selectedProducer, target, g)
             return
         }
+        if (target && target.isUnit && target.team === "player") { orderEscort(mine, target); return }
         if (target && target.team === "enemy") { orderAttack(mine, target); return }
         if (target && target.isBuilding && target.stats.resource) { orderGather(mine, target, g); return }
         if (target && target.isBuilding && target.team === "player" && target.stats.dropOff) { orderReturn(mine, g); return }
@@ -503,13 +669,39 @@ Item {
         audio.play("move")
     }
 
+    property bool attackMoveArmed: false
+    function armAttackMove() {
+        if (phase !== "playing" || !selectedPlayerUnits.some(u => u.typeId !== "goblin_worker")) return
+        attackMoveArmed = !attackMoveArmed
+        if (attackMoveArmed) flash(Loc.tr("orders.attack_hint"))
+    }
+    function orderAttackMove(list, point) {
+        const spots = Nav.distribute(point.x, point.z, list.length, 1.5)
+        for (let i = 0; i < list.length; ++i) {
+            const u = list[i]
+            if (u.typeId === "goblin_worker") { orderMove([u], spots[i]); continue }
+            Gather.stop(u); Tactics.reset(u); u.order = "attackMove"; u.orderPoint = spots[i]
+            u.moveTo(spots[i])
+        }
+        world.moveMarker.showAt(point.x, point.z, "#c9432e")
+        gameEvent("orderIssued", {kind: "attackMove", count: list.length}); audio.play("attack_order")
+    }
+    function orderEscort(list, target) {
+        let count = 0
+        for (const u of list) {
+            if (u === target || u.typeId === "goblin_worker") continue
+            Gather.stop(u); Tactics.reset(u); u.stop(); u.order = "escort"; u.escortTarget = target; count++
+        }
+        if (count) { flash(Loc.tr("orders.escort_hint", {name: entityName(target)})); gameEvent("orderIssued", {kind: "escort", count: count, tag: target.tag}) }
+    }
+
     function orderMove(list, g) {
         gameEvent("orderIssued", { kind: "move", count: list.length })
         const dests = Nav.distribute(g.x, g.z, list.length, 1.5)
         let unreachable = 0
         for (let i = 0; i < list.length; ++i) {
             const u = list[i]
-            Gather.stop(u); u.target = null; u.order = "move"; u.orderPoint = dests[i]
+            Gather.stop(u); Tactics.reset(u); u.order = "move"; u.orderPoint = dests[i]
             const path = Nav.findPath(pathfinder, u.x, u.z, dests[i].x, dests[i].z)
             if (path.length === 0) { unreachable++; u.order = "idle"; continue }
             u.moveAlong(path)
@@ -522,7 +714,7 @@ Item {
     function orderAttack(list, target) {
         gameEvent("orderIssued", { kind: "attack", count: list.length, tag: target.tag, entityType: target.typeId })
         for (const u of list) {
-            Gather.stop(u)
+            Gather.stop(u); Tactics.reset(u)
             u.order = "attack"; u.target = target; u.chaseOrigin = null; u.repathTimer = 0
             u.moveTo(Combat.approachPoint(u, target, attackStandoff(u)))
         }
@@ -535,8 +727,8 @@ Item {
         gameEvent("orderIssued", { kind: "gather", count: list.length, tag: node.tag })
         let workers = 0
         for (const u of list) {
-            if (u.typeId !== "goblin_worker") { if (g) { u.order = "move"; u.target = null; u.moveTo(Nav.distribute(g.x, g.z, 1, 1)[0]) }; continue }
-            u.order = "gather"; u.target = null
+            if (u.typeId !== "goblin_worker") { if (g) { Tactics.reset(u); u.order = "move"; u.target = null; u.moveTo(Nav.distribute(g.x, g.z, 1, 1)[0]) }; continue }
+            Tactics.reset(u); u.order = "gather"; u.target = null
             Gather.start(u, node)
             workers++
         }
@@ -549,14 +741,14 @@ Item {
         gameEvent("orderIssued", { kind: "return", count: list.length })
         let returning = 0
         for (const u of list) {
-            if (u.typeId === "goblin_worker" && Gather.returnHome(u)) { u.order = "gather"; returning++ }
-            else if (g) { Gather.stop(u); u.order = "move"; u.target = null; u.moveTo(g) }
+            if (u.typeId === "goblin_worker" && Gather.returnHome(u)) { Tactics.reset(u); u.order = "gather"; returning++ }
+            else if (g) { Gather.stop(u); Tactics.reset(u); u.order = "move"; u.target = null; u.moveTo(g) }
         }
         if (returning) flash(returning + " worker(s) returning iron")
     }
 
     function orderStop(list) {
-        for (const u of list) { Gather.stop(u); u.target = null; u.order = "idle"; u.stop(); u.play("Idle") }
+        for (const u of list) { Gather.stop(u); Tactics.reset(u); u.target = null; u.order = "idle"; u.stop(); u.play("Idle") }
     }
 
     function produce(building, typeId) {
@@ -617,9 +809,12 @@ Item {
     function step(dt) {
         matchTime += dt
         tick++
+        for (const unit of units) if (unit.alive) Abilities.step(unit, dt)
         Steer.step(units, dt)
         stepWorkers(dt)
         stepCombat(dt)
+        stepTowers(dt)
+        Environment.step(mission.hazards || [], units, matchTime, dt, (u, amount) => dealDamage(null, u, amount))
         stepProduction(dt)
         stepEnemy(dt)
         stepProjectiles(dt)
@@ -643,7 +838,7 @@ Item {
         objectiveComplete: (id) => { const o = game.objectives && Objectives.get(game.objectives, id); return !!o && o.state === "complete" },
         actions: {
             message:           (a) => flash(Loc.trOr(a.text)),
-            showDialogue:      (a) => flash((a.speaker ? Loc.trOr(a.speaker) + ": " : "") + Loc.trOr(a.text)),   // portrait dialogue arrives in M5
+            showDialogue:      (a) => dialogue.enqueue(a),
             playAudio:         (a) => audio.play(a.sound, a.volume === undefined ? 1 : a.volume),
             completeObjective: (a) => Objectives.complete(objectives, a.id, matchTime),
             failObjective:     (a) => Objectives.fail(objectives, a.id, matchTime),
@@ -656,8 +851,10 @@ Item {
             endMission:        (a) => endMatch(a.result),
             revealArea:        (a) => {},                       // no fog of war yet (documented no-op)
             enableProduction:  (a) => setProductionEnabled(a.tag, a.enabled !== false),
+            setOwner:          (a) => setOwner(a.tag, a.team),
+            removeObstacle:    (a) => removeObstacle(a.tag),
             unlockAbility:     (a) => console.log("unlockAbility: abilities arrive in milestone 4"),
-            activateCheckpoint:(a) => console.log("activateCheckpoint: checkpoints arrive in milestone 5")
+            activateCheckpoint:(a) => { pendingCheckpoint = a.id || "phase" }
         }
     })
 
@@ -682,7 +879,7 @@ Item {
     }
     function refreshTutorial() {
         const st = tutorial ? Tutorial.current(tutorial) : null
-        tutorialText = st ? Loc.trOr(st.text) : ""
+        tutorialText = st ? Loc.trOr(st.text, {up: Controls.keyLabel(keyBindings.up), left: Controls.keyLabel(keyBindings.left), down: Controls.keyLabel(keyBindings.down), right: Controls.keyLabel(keyBindings.right)}) : ""
         tutorialHighlight = st ? (st.highlight || "") : ""
         tutorialIndex = tutorial ? tutorial.index : 0
         tutorialTotal = tutorial ? Tutorial.total(tutorial) : 0
@@ -705,8 +902,9 @@ Item {
     }
 
     function stepMission(dt) {
-        if (!triggers || !objectives) return
+        if (!triggers || !objectives || phase !== "playing") return
         Triggers.step(triggers, dt, triggerContext)
+        if (phase !== "playing") return
         Objectives.step(objectives, missionQuery, matchTime)
         if (tutorial) { if (Tutorial.step(tutorial, dt, missionQuery)) pumpTutorialEvents() }
         if (!_cameraMoved && _camStart && matchTime > 1.0) {       // the rig eases into place during the first frames
@@ -718,21 +916,22 @@ Item {
         if (objectives.rev !== _objRev) refreshObjectives()
         if (phase === "playing" && mission.victory.auto && Objectives.allPrimaryComplete(objectives)) endMatch("victory")
         else if (phase === "playing" && Objectives.anyPrimaryFailed(objectives)) endMatch("defeat")
+        if (pendingCheckpoint && phase === "playing") { const id = pendingCheckpoint; pendingCheckpoint = ""; saveCheckpoint(id) }
     }
 
     function refreshObjectives() {
         _objRev = objectives.rev
-        objectiveText = Objectives.primaryText(objectives, (k) => Loc.trOr(k))
-        objectiveRows = Objectives.visible(objectives).map(o => ({ id: o.id, text: o.text, state: o.state, optional: o.optional,
+        objectiveText = Objectives.primaryText(objectives, (k, args) => Loc.trOr(k, args))
+        objectiveRows = Objectives.visible(objectives).map(o => ({ id: o.id, text: o.text, textArgs: o.textArgs, state: o.state, optional: o.optional,
                                                                    current: o.current, target: o.target, showCount: !!(o.target > 0 && !(o.progress && o.progress.type === "entityHp")) }))
     }
 
     // waveCompleted: every unit of the latest launched wave is dead
     function stepWaves() {
-        if (!enemyAI || enemyAI.wavesLaunched <= _wavesCompleted) return
-        for (const u of units) if (u.alive && u.team === "enemy" && u.inWave) return
-        _wavesCompleted = enemyAI.wavesLaunched
-        gameEvent("waveCompleted", { wave: _wavesCompleted })
+        const completed = EnemyAI.completedWaves(enemyAI, _wavesCompleted, units)
+        if (!completed.length) return
+        _wavesCompleted = completed[completed.length - 1]
+        for (const wave of completed) gameEvent("waveCompleted", { wave: wave })
     }
 
     function spawnGroup(a) {
@@ -740,6 +939,36 @@ Item {
         for (const s of a.units) {
             const u = spawnUnit(s.type, s.team || a.team || "enemy", s.x !== undefined ? s.x : a.x, s.z !== undefined ? s.z : a.z, s)
             if (target && u.team !== target.team) { u.inWave = u.team === "enemy"; u.order = "attackMove"; u.primaryTarget = target; u.target = target; u.repathTimer = 0 }
+        }
+    }
+
+    function rebuildNavigation() {
+        Nav.init(mapSize, mapSize, navCell)
+        for (const b of buildings) if (b.alive && b.stats.footprint)
+            Nav.blockRect(b.x - b.footW / 2, b.z - b.footD / 2, b.x + b.footW / 2, b.z + b.footD / 2)
+        pathfinder.walkableData = Nav.walkableData()
+    }
+    function removeObstacle(tag) {
+        const b = entityByTag(tag)
+        if (!b || !b.isBuilding || !b.alive) return
+        b.alive = false
+        rebuildNavigation()
+    }
+    function setOwner(tag, team) {
+        const entity = entityByTag(tag)
+        if (!entity || !entity.alive) return
+        if (entity.isUnit) { entity.stop(); entity.target = null; entity.primaryTarget = null; entity.order = "idle" }
+        entity.team = team
+        if (entity.isBuilding && team === "player" && entity.stats.dropOff && !playerFortress) playerFortress = entity
+        gameEvent("entityOwnerChanged", {tag: tag, team: team})
+    }
+    function stepTowers(dt) {
+        for (const b of buildings) {
+            if (!b.alive || b.team === "neutral" || !b.stats.damage) continue
+            b.cooldown = Math.max(0, b.cooldown - dt)
+            if (b.cooldown > 0) continue
+            const target = Combat.acquireTarget(b, units, b.stats.range)
+            if (target) { fireProjectile(b, target); b.cooldown = b.stats.cooldown; audio.play("arrow_shot", 0.4) }
         }
     }
 
@@ -753,7 +982,7 @@ Item {
         stats: Balance.units.goblin_worker,
         gap: Combat.gap,
         approach: (w, node) => Combat.approachPoint(w, node, 0.25),
-        findDropOff: (w) => game.playerFortress && game.playerFortress.alive ? game.playerFortress : null,
+        findDropOff: (w) => game.buildings.filter(b => b.alive && b.team === "player" && b.stats.dropOff).sort((a, b) => Combat.dist(w, a) - Combat.dist(w, b))[0] || null,
         findDeposit: (w) => game.nearestDeposit(w),
         deposit: (w, amount) => { Economy.deposit(game.economy, amount); game.iron = game.economy.iron; audio.play("deposit", 0.7); game.gameEvent("resourceDeposited", { amount: amount, total: game.economy.gathered }) }
     })
@@ -785,63 +1014,27 @@ Item {
     property real _aggroClock: 0
     function stepCombat(dt) {
         _aggroClock += dt
-        const doAggro = _aggroClock >= 0.4
-        if (doAggro) _aggroClock = 0
-        for (const u of units) {
-            if (!u.alive) continue
-            if (u.cooldown > 0) u.cooldown -= dt
-            // drop dead / invalid targets
-            if (u.target && !Combat.isValidTarget(u.target)) {
-                u.target = null
-                if (u.order === "attack") { u.order = "idle"; u.stop() }
-                if (u.order === "attackMove" && u.primaryTarget && Combat.isValidTarget(u.primaryTarget)) u.target = u.primaryTarget
-            }
-            // auto-acquire (not workers, not while moving on a plain move order)
-            const canAuto = u.typeId !== "goblin_worker" && (u.order === "idle" || u.order === "attackMove")
-            if (doAggro && canAuto) {
-                const near = Combat.acquireTarget(u, hostilesFor(u), Balance.match.aggroRadius)
-                if (near && near !== u.target && !(near.isBuilding && u.order === "attackMove" && u.target && !u.target.isBuilding)) {
-                    if (u.order === "idle") { u.order = "attack"; u.chaseOrigin = { x: u.x, z: u.z }; u.autoAcquired = true }
-                    else if (u.order === "attackMove" && near !== u.primaryTarget) { u.chaseOrigin = { x: u.x, z: u.z }; u.autoAcquired = true }
-                    u.target = near; u.repathTimer = 0
-                }
-            }
-            if (!u.target) continue
-            const stats = u.stats
-            if (Combat.inRange(u, stats, u.target)) {
-                if (u.path.length) u.stop()
-                u.lookAt(u.target)
-                if (u.cooldown <= 0) {
-                    u.cooldown = stats.cooldown
-                    u.play("Attack")
-                    if (stats.range > 0) { fireProjectile(u, u.target); audio.play("arrow_shot", 0.6) }
-                    else { dealDamage(u, u.target, Combat.damageFor(stats, u.target)); audio.play(u.typeId === "ironhide_ogre" ? "ogre_hit" : "melee_hit", 0.7) }
-                }
-            } else {
-                u.repathTimer -= dt
-                if (u.repathTimer <= 0 || u.path.length === 0) {
-                    u.repathTimer = Balance.match.repathInterval
-                    u.moveTo(Combat.approachPoint(u, u.target, attackStandoff(u)))
-                }
-                if (u.autoAcquired && u.chaseOrigin && Combat.dist(u, u.chaseOrigin) > Balance.match.leashRadius) {
-                    const origin = u.chaseOrigin
-                    u.autoAcquired = false; u.chaseOrigin = null
-                    if (u.order === "attackMove" && u.primaryTarget && Combat.isValidTarget(u.primaryTarget)) { u.target = u.primaryTarget; u.repathTimer = 0 }   // back to the march
-                    else { u.target = null; u.order = "idle"; u.moveTo(origin) }
-                }
-            }
-        }
+        const scan = _aggroClock >= 0.2
+        if (scan) _aggroClock = 0
+        const candidates = units.concat(buildings)
+        for (const unit of units) Tactics.step(unit, dt, scan, candidates, (u, target) => {
+            if (u.stats.range > 0) { fireProjectile(u, target); audio.play("arrow_shot", 0.6) }
+            else { dealDamage(u, target, attackDamage(u, target)); audio.play(u.typeId === "ironhide_ogre" ? "ogre_hit" : "melee_hit", 0.7) }
+        }, point => point.x >= 1 && point.z >= 1 && point.x <= mapSize - 1 && point.z <= mapSize - 1 && !Nav.isBlocked(point.x, point.z))
     }
 
     function dealDamage(attacker, target, amount) {
         if (!target || !target.alive) return
+        if (target.isUnit) amount *= Abilities.incomingMultiplier(target)
         const killed = Combat.applyDamage(target, amount)
+        if (attacker) Tactics.alert(target, attacker, units)
         target.hitFlash = 1
         if (target.isUnit && target.clip !== "Attack" && !killed) target.play("Hit")
         if (killed) onKilled(target, attacker)
     }
 
     function onKilled(target, attacker) {
+        if (currentMissionId !== "classic_siege" && attacker && attacker.isUnit && attacker.team === "player") attacker.experience += target.isUnit ? 1 : 2
         if (target.isUnit) {
             target.die()
             audio.play("death", 0.7)
@@ -852,6 +1045,7 @@ Item {
             audio.play("building_destroyed")
             if (target.team === "player") { buildingsLost++; flash(target.typeDef.displayName + " destroyed!") }
             else { buildingsDestroyed++; flash("Enemy " + target.typeDef.displayName + " destroyed!") }
+            rebuildNavigation()
         }
         gameEvent("entityDestroyed", { tag: target.tag, entityType: target.typeId, team: target.team, isUnit: target.isUnit === true,
                                        byTeam: attacker ? attacker.team : "", byType: attacker ? attacker.typeId : "" })
@@ -859,8 +1053,8 @@ Item {
 
     function fireProjectile(shooter, target) {
         const p = projectileComp.createObject(world.projectileRoot, {
-            x: shooter.x, z: shooter.z, y_: 1.4, target: target, shooter: shooter,
-            damage: Combat.damageFor(shooter.stats, target), speed: shooter.stats.projectileSpeed || 20
+            x: shooter.x, z: shooter.z, y_: shooter.isBuilding ? 5 : 1.4, target: target, shooter: shooter,
+            damage: attackDamage(shooter, target), speed: shooter.stats.projectileSpeed || 20
         })
         p.aim = Qt.vector3d(target.x, 1.0, target.z)
         p.hit.connect((t, dmg, s) => { game.dealDamage(s, t, dmg); audio.play("arrow_hit", 0.5) })
@@ -896,6 +1090,7 @@ Item {
                 const spawnSpots = Nav.distribute(door.x, door.z, 6, 1.2)
                 const sp = spawnSpots[Math.floor(Math.random() * spawnSpots.length)]
                 const u = spawnUnit(done, b.team, sp.x, sp.z)
+                u.waveEligible = b.team === "enemy"
                 if (b.team === "player") {
                     if (b.rallyTarget && done === "goblin_worker") {
                         const node = (b.rallyTarget.alive !== false && b.rallyTarget.iron > 0) ? b.rallyTarget : nearestDeposit(u)
@@ -909,7 +1104,9 @@ Item {
                     flash(unitName(done) + " ready"); audio.play("produced")
                 } else if (b.rally) {
                     const spots = Nav.distribute(b.rally.x, b.rally.z, 8, 1.4)
-                    u.moveTo(spots[Math.floor(Math.random() * spots.length)])
+                    const rallyPoint = spots[Math.floor(Math.random() * spots.length)]
+                    u.guardOrigin = {x: rallyPoint.x, z: rallyPoint.z}
+                    u.moveTo(rallyPoint)
                 }
                 const key = b.team + "/" + done; producedCounts[key] = (producedCounts[key] || 0) + 1
                 gameEvent("unitProduced", { unitType: done, team: b.team, tag: b.tag })
@@ -919,11 +1116,19 @@ Item {
 
     // enemy
     // Producer and wave target come from the mission (enemy.producer / enemy.target tags).
-    function enemyProducer() { const b = mission && mission.enemy ? entityByTag(mission.enemy.producer) : null; return b && b.alive && b.queue ? b : null }
+    function enemyProducer() {
+        if (!mission || !mission.enemy) return null
+        for (const tag of [mission.enemy.producer].concat(mission.enemy.backupProducers || [])) {
+            const b = entityByTag(tag)
+            if (b && b.alive && b.queue) return b
+        }
+        return null
+    }
     function enemyTarget() { const b = mission && mission.enemy ? entityByTag(mission.enemy.target) : null; return b && b.alive ? b : null }
     readonly property var enemyWorld: ({
         get time() { return game.matchTime },
-        get enemyUnits() { return game.units.filter(u => u.alive && u.team === "enemy" && !u.inWave && u.order !== "attack") },
+        get enemyUnits() { return game.units.filter(u => u.alive && u.team === "enemy" && !u.inWave && u.order !== "attack" && (game.mission.kind !== "campaign" || u.waveEligible)) },
+        get garrisonDefenders() { return game.mission.kind === "campaign" ? game.units.filter(u => u.alive && u.team === "enemy" && !u.inWave && !u.waveEligible).length : 0 },
         get playerFortress() { return game.enemyTarget() },
         canProduce: (t) => { const p = game.enemyProducer(); return !!p && p.queue.items.length === 0 },
         produce: (t) => { game.enemyProducer().queue.items.push(t) },
@@ -960,6 +1165,7 @@ Item {
             outcomeText: result === "victory" ? mission.outcome.victory : mission.outcome.defeat,
             mission: mission, medal: "", previousBest: null, newlyUnlocked: [], survivalUnlocked: false
         }
+        if (r.victory && progress.checkpoint && progress.checkpoint.missionId === currentMissionId) progress.checkpoint = null
         const rec = Campaign.recordResult(progress, currentMissionId, difficulty, r)
         r.medal = rec.medal; r.previousBest = rec.previousBest; r.newlyUnlocked = rec.newlyUnlocked; r.survivalUnlocked = rec.survivalUnlocked
         delete r.mission
@@ -976,7 +1182,7 @@ Item {
 
     // ---- 3D scene ----------------------------------------------------------------------------
     GameWorld {
-        id: world; anchors.fill: parent; mapSizeX: game.mapSize; mapSizeZ: game.mapSize; visible: game.phase !== "showcase"
+        id: world; cameraSpeed: game.cameraSpeed; simulationTime: game.matchTime; hazards: game.mission ? game.mission.hazards || [] : []; missionId: game.mission ? game.mission.id : ""; assetBase: game.assetBase; anchors.fill: parent; mapSizeX: game.mapSize; mapSizeZ: game.mapSize; visible: game.phase !== "showcase"
         // rally flag of the selected producer building
         Node {
             id: rallyFlag
@@ -1029,7 +1235,7 @@ Item {
         enabled: game.phase === "playing" || game.phase === "paused"
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         hoverEnabled: true
-        cursorShape: nav.cursorShape
+        cursorShape: game.attackMoveArmed ? Qt.CrossCursor : nav.cursorShape
         property bool boxing: false
         property real x0: 0
         property real y0: 0
@@ -1040,6 +1246,16 @@ Item {
             game.forceActiveFocus()
             touchPress = m.source === Qt.MouseEventSynthesizedByQt || m.source === Qt.MouseEventSynthesizedBySystem
             if (touchPress) game.touchMode = true
+            if (game.attackMoveArmed) {
+                if (m.button === Qt.RightButton) { game.attackMoveArmed = false; return }
+                if (m.button === Qt.LeftButton) {
+                    const point = nav.groundAt(m.x, m.y)
+                    const target = game.entityAtScreen(m.x, m.y)
+                    if (target && target.team === "enemy") game.orderAttack(game.selectedPlayerUnits, target)
+                    else if (point) game.orderAttackMove(game.selectedPlayerUnits, point)
+                    game.attackMoveArmed = false; return
+                }
+            }
             if (m.button === Qt.RightButton) { rmbX = m.x; rmbY = m.y }
             if (nav.begin(m.x, m.y, m.button, m.modifiers) !== "") return
             if (m.button === Qt.LeftButton && game.phase === "playing") {
@@ -1067,7 +1283,7 @@ Item {
             else game.selectAt(m.x, m.y, additive)
             selBox.visible = false
         }
-        onWheel: (w) => nav.wheel(w.angleDelta.y, w.x, w.y)
+        onWheel: (w) => nav.wheel(w.angleDelta.y * game.zoomSensitivity, w.x, w.y)
     }
     // Two fingers: pan (translation) and zoom (scale). Grabs the points away from the MouseArea,
     // which then gets onCanceled and drops any box selection in progress.
@@ -1082,7 +1298,7 @@ Item {
         onActiveScaleChanged: {
             if (!active) return
             const f = lastScale / activeScale               // fingers apart -> closer -> smaller distance
-            if (f > 0.5 && f < 2) world.rig.zoomBy(f)
+            if (f > 0.5 && f < 2) world.rig.zoomBy(Math.pow(f, game.zoomSensitivity))
             lastScale = activeScale
         }
         onActiveTranslationChanged: {
@@ -1103,40 +1319,91 @@ Item {
 
     Keys.onPressed: (e) => {
         const rig = world.rig
+        const action = Controls.actionFor(e.key, keyBindings)
+        if (action) {
+            if (phase === "playing" || phase === "paused") {
+                if (action === "pause") phase = phase === "playing" ? "paused" : "playing"
+                else if (phase === "playing") {
+                    if (action === "up") rig.keyAway = 1
+                    else if (action === "down") { if (e.modifiers & Qt.ShiftModifier) orderStop(selectedPlayerUnits); else rig.keyAway = -1 }
+                    else if (action === "left") rig.keyRight = -1
+                    else if (action === "right") rig.keyRight = 1
+                    else if (action === "home") homeCamera()
+                    else if (action === "attackMove" && !e.isAutoRepeat) armAttackMove()
+                    else if (action === "stop") orderStop(selectedPlayerUnits)
+                    else if (action === "ability") {
+                        const types = selectedPlayerUnits.map(u => u.typeId).filter((id, index, all) => all.indexOf(id) === index)
+                        for (const type of types) activateAbility(type)
+                    }
+                }
+            }
+            e.accepted = true; return
+        }
         switch (e.key) {
-        case Qt.Key_W: case Qt.Key_Up:    rig.keyAway = 1; break
-        case Qt.Key_S: case Qt.Key_Down:  if (e.modifiers & Qt.ShiftModifier) { orderStop(selectedPlayerUnits) } else rig.keyAway = -1; break
-        case Qt.Key_A: case Qt.Key_Left:  rig.keyRight = -1; break
-        case Qt.Key_D: case Qt.Key_Right: rig.keyRight = 1; break
+        case Qt.Key_Up:    rig.keyAway = 1; break
+        case Qt.Key_Down:  if (e.modifiers & Qt.ShiftModifier) { orderStop(selectedPlayerUnits) } else rig.keyAway = -1; break
+        case Qt.Key_Left:  rig.keyRight = -1; break
+        case Qt.Key_Right: rig.keyRight = 1; break
         case Qt.Key_Escape:
+            if (attackMoveArmed) { attackMoveArmed = false; break }
             if (phase === "playing") { if (selection.length) setSelection([]); else phase = "paused" }
             else if (phase === "paused") phase = "playing"
             break
-        case Qt.Key_P: if (phase === "playing") phase = "paused"; else if (phase === "paused") phase = "playing"; break
         case Qt.Key_F: hud.showFps = !hud.showFps; perf.visible = !perf.visible; break
         case Qt.Key_M: useModels = !useModels; break
         case Qt.Key_N:
             audio.soundOn = !audio.soundOn; if (!audio.soundOn) audio.stopMusic(); else if (phase === "playing") audio.startMusic(); flash(audio.soundOn ? "sound on" : "sound off"); break
         case Qt.Key_BracketLeft: simSpeed = Math.max(1, simSpeed / 2); flash("speed x" + simSpeed); break
         case Qt.Key_BracketRight: simSpeed = Math.min(8, simSpeed * 2); flash("speed x" + simSpeed); break
-        case Qt.Key_Space: if (playerFortress) rig.focusOn(Qt.vector3d(playerFortress.x, 0, playerFortress.z)); break
         case Qt.Key_F12: screenshot(); break
         default: return
         }
         e.accepted = true
     }
     Keys.onReleased: (e) => {
+        const action = Controls.actionFor(e.key, keyBindings)
+        if (action) {
+            if (action === "up" || action === "down") world.rig.keyAway = 0
+            if (action === "left" || action === "right") world.rig.keyRight = 0
+            e.accepted = true; return
+        }
         switch (e.key) {
-        case Qt.Key_W: case Qt.Key_Up: case Qt.Key_S: case Qt.Key_Down: world.rig.keyAway = 0; break
-        case Qt.Key_A: case Qt.Key_Left: case Qt.Key_D: case Qt.Key_Right: world.rig.keyRight = 0; break
+        case Qt.Key_Up: case Qt.Key_Down: world.rig.keyAway = 0; break
+        case Qt.Key_Left: case Qt.Key_Right: world.rig.keyRight = 0; break
         default: return
         }
         e.accepted = true
     }
 
+    DialoguePanel {
+        id: dialogue
+        toggleButton: hud.dialogueLogItem
+        onLineFinished: (key) => {
+            game.gameEvent("dialogueCompleted", {id: key})
+            if (game.progress.seenNarrative.indexOf(key) < 0) {
+                game.progress.seenNarrative.push(key)
+                game.saveProgress()
+            }
+        }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12; leftMargin: game.width >= 900 ? 188 : 12; bottomMargin: hud.bottomPanelHeight + (game.selection.length > 1 ? 68 : 24) }
+        assetBase: game.assetBase
+        textScale: game.uiTextScale
+        visible: game.phase === "playing" && hasLines
+    }
+
+    readonly property point cameraMapPoint: Qt.point(world.rig.pivot.x, world.rig.pivot.z)
+    function homeCamera() {
+        world.rig.setDistance(30)
+        const home = playerFortress && playerFortress.alive ? playerFortress : (selectedPlayerUnits[0] || null)
+        const point = home ? Qt.vector3d(home.x, 0, home.z) : Qt.vector3d(mission.map.camera.x, 0, mission.map.camera.z)
+        world.rig.focusOn(point)
+    }
+    function navigateMap(x, z) { world.rig.setPivot(Qt.vector3d(x * mapSize, 0, z * mapSize)) }
+
     // ---- overlays ----------------------------------------------------------------------------
     Hud {
         id: hud
+        textScale: game.uiTextScale
         anchors.fill: parent
         visible: game.phase === "playing" || game.phase === "paused"
         game: game
@@ -1153,17 +1420,19 @@ Item {
         tutorialHighlight: game.tutorialHighlight
         tutorialIndex: game.tutorialIndex
         tutorialTotal: game.tutorialTotal
+        onDialogueLogRequested: { if (dialogue.visible) dialogue.dismiss(); else dialogue.openHistory() }
         onSkipTutorialRequested: game.skipTutorial()
         onProduceRequested: (b, t) => game.produce(b, t)
         onCancelProductionRequested: (b) => game.cancelProduction(b)
         touchMode: game.touchMode
         onPauseRequested: game.phase = "paused"
+        onAbilityRequested: (typeId) => game.activateAbility(typeId)
         onStopRequested: game.orderStop(game.selectedPlayerUnits)
         onReturnIronRequested: game.orderReturn(game.selectedPlayerUnits, null)
         onDeselectRequested: game.setSelection([])
         onSelectArmyRequested: game.selectArmy()
         onSelectWorkersRequested: game.selectWorkers()
-        onHomeRequested: if (game.playerFortress) world.rig.focusOn(Qt.vector3d(game.playerFortress.x, 0, game.playerFortress.z))
+        onHomeRequested: if (game.mission) game.homeCamera()
     }
 
     Frontend {
@@ -1175,6 +1444,7 @@ Item {
         lastResult: game.lastResult
         onStartMissionRequested: (id, diff) => game.startMission(id, diff)
         onResumeRequested: game.phase = "playing"
+        onCheckpointResumeRequested: game.restoreCheckpoint()
         onRestartRequested: game.restartMatch()
         onQuitToMenuRequested: game.quitToMenu()
         onShowcaseRequested: game.phase = "showcase"
@@ -1185,12 +1455,24 @@ Item {
 
     AssetShowcase {
         id: showcase
+        onIconCaptureFinished: Qt.quit()
         anchors.fill: parent
         visible: game.phase === "showcase"
         assetBase: game.assetBase
         useModels: game.useModels
         focus: visible
         onCloseRequested: { game.phase = "title"; frontend.screen = "menu" }
+    }
+
+    Rectangle {
+        visible: game.notice !== ""; z: 1000
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 44 }
+        width: Math.min(game.width - 32, 760); height: saveNotice.implicitHeight + 22
+        radius: 5; color: "#f0222529"; border.color: "#e0b24a"
+        Text { id: saveNotice; anchors { left: parent.left; right: parent.right; top: parent.top; margins: 11; rightMargin: 42 } text: game.notice; wrapMode: Text.WordWrap; color: "#f2e2c4"; font.pixelSize: 14 }
+        Text { anchors { right: parent.right; top: parent.top; margins: 10 } text: "×"; color: "#e0b24a"; font.pixelSize: 20
+            MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: game.notice = "" }
+        }
     }
 
     PerfHud {
@@ -1200,11 +1482,225 @@ Item {
         anchors { right: parent.right; top: parent.top; margins: 10; topMargin: 48 }
     }
 
+    Timer {
+        running: Qt.application.arguments.indexOf("--autotest-m3") >= 0
+        interval: 1000; repeat: true
+        property int stage: 0
+        readonly property var scenarios: [["rush","story"],["rush","warrior"],["survivors","warrior"],
+            ["overlap","warrior"],["lost_foundry","warrior"],["lost_fortress","warrior"],["defense","warrior"],["rush","warchief"]]
+        onTriggered: {
+            try {
+                if (stage >= scenarios.length) {
+                    console.log("M3-ACCEPTANCE DONE: rush, survivors, overlapping waves, protected buildings and defense")
+                    game.screenshot("m3-counterattack-victory");stop()
+                    if (Qt.platform.os !== "wasm") quitTimer.start()
+                    return
+                }
+                console.log("M3-ACCEPTANCE",CampaignSmoke.runFoundry(game,scenarios[stage][0],scenarios[stage][1]));stage++
+            } catch(error) { console.error("M3-ACCEPTANCE FAILED",error);stop();Qt.exit(1) }
+        }
+    }
+
+    // Integration acceptance: real movement, auto combat, escort references and resume.
+    Timer {
+        running: Qt.application.arguments.indexOf("--autotest-tactics") >= 0
+        interval: 200; repeat: true
+        property int stage: 0
+        property real stageAt: -1
+        property double deadline: Date.now() + 60000
+        function check(value, message) { if (!value) throw new Error(message) }
+        onTriggered: {
+            try {
+                check(Date.now() < deadline, "integration scenario timed out")
+                if (stageAt < 0) stageAt = game.matchTime
+                if (game.matchTime - stageAt < 2) return
+                stageAt = game.matchTime
+                const captain = game.entityByTag("rukhar")
+                console.log("TACTICS-STEP", stage, "time", game.matchTime.toFixed(2), "captain", captain.x.toFixed(2), captain.z.toFixed(2), captain.order)
+                if (stage === 0) {
+                    dialogue.dismiss()
+                    // Isolate the test lane from authored patrols; production/AI remain live.
+                    for (const enemy of game.units.filter(u => u.team === "enemy")) game.dealDamage(null, enemy, enemy.hp + 1)
+                    game.orderMove([captain], {x:24,z:47})
+                } else if (stage === 1) {
+                    check(captain.order === "idle", "arrival left soldier in move order")
+                    game.spawnUnit("orc_warrior","enemy",24,46.5,{tag:"tactics_contact",hpMultiplier:.1})
+                } else if (stage === 2) {
+                    const contact=game.entityByTag("tactics_contact")
+                    check(!contact || !contact.alive,"adjacent enemy did not trigger automatic combat")
+                    const worker=game.entityByTag("w1")
+                    game.orderEscort([captain],worker)
+                    game.orderMove([worker],{x:18,z:43})
+                    check(game.saveCheckpoint("tactics-test"),"escort checkpoint save failed")
+                    check(game.restoreCheckpoint(),"escort checkpoint restore failed")
+                    check(game.entityByTag("rukhar").escortTarget===game.entityByTag("w1"),"escort reference lost on restore")
+                } else if (stage === 3) {
+                    check(captain.order === "escort","escort order lost")
+                    check(Combat.dist(captain,game.entityByTag("w1"))<7,"escort did not follow worker")
+                    game.setSelection([captain]); game.screenshot("tactics-escort")
+                    game.spawnUnit("orc_warrior","enemy",23,43,{tag:"tactics_interceptor",hpMultiplier:.1})
+                    game.orderAttackMove([captain],{x:28,z:45})
+                } else if (stage === 5) {
+                    const interceptor=game.entityByTag("tactics_interceptor")
+                    check(!interceptor || !interceptor.alive,"attack-move ignored interceptor")
+                    check(Combat.dist(captain,{x:28,z:45})<2,"attack-move did not resume route")
+                    game.screenshot("tactics-attack-move")
+                    console.log("TACTICS-ACCEPTANCE OK: arrival, automatic combat, escort, checkpoint, attack-move")
+                    stop(); if (Qt.platform.os !== "wasm") quitTimer.start()
+                }
+                stage++
+            } catch (error) { console.error("TACTICS-ACCEPTANCE FAILED",error); stop(); Qt.exit(1) }
+        }
+    }
+
+    // Opt-in marketing capture: real mission state and ordinary player orders only.
+    // Writes sequential frames in the working directory, never the player's save.
+    Timer {
+        id: steamCapture
+        running: Qt.application.arguments.indexOf("--steam-capture") >= 0
+        interval: frame < 0 ? 2000 : 67; repeat: true
+        property int frame: -1
+        property bool pending: false
+        function army() { return game.units.filter(u => u.alive && u.team === "player" && u.typeId !== "goblin_worker") }
+        onTriggered: {
+            if (pending) return
+            if (frame < 0) { frame = 0; return }
+            if (frame === 0) {
+                world.rig.applyState({px: 20, py: 0, pz: 46, yaw: 0, pitch: 52, distance: 23})
+                game.setSelection([game.entityByTag("rukhar")])
+                const mine = game.buildings.find(b => b.typeId === "iron_deposit" && b.x === 6)
+                game.orderGather(game.units.filter(u => u.team === "player" && u.typeId === "goblin_worker"), mine)
+                game.produce(game.entityByTag("player_foundry"), "orc_warrior")
+                game.produce(game.entityByTag("player_foundry"), "orc_archer")
+            }
+            if (frame === 75) {
+                dialogue.advance()
+                game.setSelection(army())
+                game.orderAttack(army(), game.entityByTag("warden"))
+                world.rig.setPivot(Qt.vector3d(20, 0, 42))
+            }
+            if (frame === 180) game.activateAbility("orc_archer")
+            if (frame === 300) {
+                game.setSelection(army())
+                world.rig.setPivot(Qt.vector3d(19, 0, 42))
+                console.log("STEAM-CAPTURE rescue", game.entityByTag("matriarch").team)
+            }
+            if (frame === 375 && dialogue.hasLines) dialogue.advance()
+            if (frame === 435) {
+                dialogue.dismiss()
+                game.setSelection(army())
+                game.orderAttack(army(), game.entityByTag("outer_gate"))
+                world.rig.applyState({px: 29, py: 0, pz: 37, yaw: 0, pitch: 52, distance: 23})
+            }
+            if (frame === 525) game.activateAbility("ironhide_ogre")
+            if (frame >= 600) { stop(); console.log("STEAM-CAPTURE DONE", frame, "frames"); quitTimer.start(); return }
+            if (frame % 75 === 0) console.log("STEAM-TIMING", frame, game.matchTime.toFixed(3))
+            const file = "steam-frame-" + String(frame).padStart(5, "0") + ".jpg"
+            pending = true
+            game.grabToImage(function(result) {
+                if (!result.saveToFile(file)) { console.error("STEAM-CAPTURE FAILED", file); Qt.exit(1); return }
+                steamCapture.frame++; steamCapture.pending = false
+            }, Qt.size(1280, 720))
+        }
+    }
+
     // ---- screenshots & scripted self-test ----------------------------------------------------
     property int shotIndex: 0
     function screenshot(name) {
         const file = (name || ("ironfang-shot-" + (++shotIndex))) + ".png"
         game.grabToImage(function(result) { console.log("SCREENSHOT", file, result.saveToFile(file) ? "saved" : "FAILED") })
+    }
+
+    Timer {
+        running: Qt.application.arguments.indexOf("--refine-shots") >= 0
+        interval: 1800; repeat: true
+        property int stage: 0
+        onTriggered: {
+            if (stage === 0) { startMission("m1_embers", "warrior"); setSelection([entityByTag("rukhar")]) }
+            else if (stage === 1) screenshot("refine-character")
+            else if (stage === 2) {
+                dialogue.dismiss()
+                setSelection(units.filter(u => u.team === "player"))
+            } else if (stage === 3) screenshot("refine-group")
+            else if (stage === 4) {
+                setProductionEnabled("player_foundry", true)
+                economy.iron = 500; iron = 500
+                setSelection([entityByTag("player_foundry")])
+                world.rig.setPivot(Qt.vector3d(32, 0, 23))
+                produce(entityByTag("player_foundry"), "orc_warrior")
+                produce(entityByTag("player_foundry"), "orc_archer")
+            } else if (stage === 5) screenshot("refine-production")
+            else if (stage === 6) world.rig.setDistance(999)
+            else if (stage === 7) { screenshot("refine-camera-limit"); quitTimer.start(); stop() }
+            stage++
+        }
+    }
+
+    Timer {
+        running: Qt.application.arguments.indexOf("--checkpoint-save") >= 0 || Qt.application.arguments.indexOf("--checkpoint-load") >= 0
+        interval: 1800; repeat: false
+        onTriggered: {
+            try {
+                if (Qt.application.arguments.indexOf("--checkpoint-save") >= 0) console.log("CHECKPOINT-SAVE", CampaignSmoke.run(game, 6, true, (x,z) => Nav.isBlocked(x,z), true))
+                else {
+                    const captain = entityByTag("rukhar")
+                    if (!captain || captain.experience !== 4 || iron !== 321 || entityByTag("outer_gate").alive || entityByTag("forward_base").team !== "player") throw new Error("restored battle values differ")
+                    console.log("CHECKPOINT-LOAD OK: resources, veterancy, gate and ownership survived process restart")
+                    screenshot("checkpoint-resumed")
+                }
+                quitTimer.start()
+            } catch (error) { console.error("CHECKPOINT-PERSISTENCE FAILED", error); Qt.exit(1) }
+        }
+    }
+    Timer {
+        running: Qt.application.arguments.indexOf("--benchmark40") >= 0 && game.phase === "playing"
+        interval: 2000; repeat: true
+        property int stage: 0
+        onTriggered: {
+            if (stage === 0) {
+                game.enemyAI = null
+                dialogue.dismiss()
+                for (const unit of units) unit.team = "player"
+                for (const building of buildings) {
+                    if (building.team === "enemy") building.team = "neutral"
+                    if (building.typeId === "gate") building.alive = false
+                }
+                rebuildNavigation()
+                const count = 40 - units.filter(u => u.alive).length
+                const spots = Nav.distribute(20, 44, count, 1.8)
+                for (const p of spots) spawnUnit("orc_warrior", "player", p.x, p.z)
+                orderMove(units.filter(u => u.team === "player"), {x: 43, z: 25})
+                world.rig.applyState({px: 30, py: 0, pz: 36, yaw: 0, pitch: 52, distance: 40})
+            } else if (stage === 4) {
+                console.log("BENCHMARK40 units=" + units.filter(u => u.alive).length + " fps=" + fps.toFixed(0) + " simStepMs=" + stepMs.toFixed(2))
+                screenshot("benchmark40"); stop()
+                if (Qt.platform.os !== "wasm") quitTimer.start()
+            }
+            stage++
+        }
+    }
+
+    Timer {
+        id: campaignSmokeTimer
+        running: Qt.application.arguments.indexOf("--autotest-campaign") >= 0
+        interval: 900; repeat: true
+        property int stage: 0
+        onTriggered: {
+            try {
+                const number = 4 + Math.floor(stage / 2)
+                console.log("CAMPAIGN-ACCEPTANCE", CampaignSmoke.run(game, number, stage % 2 === 1, (x,z) => Nav.isBlocked(x,z)))
+                if (++stage === 8) {
+                    if (!Campaign.campaignComplete(progress)) throw new Error("campaign completion was not recorded")
+                    if (frontend.screen !== "epilogue") throw new Error("final victory did not open epilogue")
+                    console.log("CAMPAIGN-ACCEPTANCE DONE: four victories, four defeats, complete campaign, epilogue")
+                    stop(); campaignSmokeFinish.start()
+                }
+            } catch (error) { console.error("CAMPAIGN-ACCEPTANCE FAILED", error); stop(); Qt.exit(1) }
+        }
+    }
+    Timer {
+        id: campaignSmokeFinish; interval: 1000
+        onTriggered: { game.screenshot("campaign-epilogue"); if (Qt.platform.os !== "wasm") quitTimer.start() }
     }
 
     readonly property bool autotest: Qt.application.arguments.indexOf("--autotest") >= 0
@@ -1249,7 +1745,8 @@ Item {
     property string m1Stage: "start"
     Timer {
         running: game.autotestM1 && game.phase === "playing"
-        interval: 1000; repeat: true
+        interval: 125; // one simulated second at the test’s 8x speed
+        repeat: true
         onTriggered: {
             const log = (m) => console.log("AUTOTEST-M1[" + m1Stage + "] t=" + matchTime.toFixed(0) + "s " + m + " | iron " + Math.floor(iron)
                                            + " objectives " + JSON.stringify(objectiveRows.map(o => o.id + ":" + o.state)) + " tutorial " + (tutorial && Tutorial.current(tutorial) ? Tutorial.current(tutorial).id : "done"))

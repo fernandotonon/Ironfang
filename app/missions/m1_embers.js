@@ -7,6 +7,7 @@ var mission = {
     id: "m1_embers",
     format: 1,
     kind: "campaign",
+    abilities: false,
     title: "mission.m1.title",
     description: "mission.m1.tagline",
     briefing: { intro: "m1.brief", illustration: "assets/runtime/illustrations/m1_embers.jpg" },
@@ -45,7 +46,8 @@ var mission = {
 
     triggers: [
         { id: "intro", when: { type: "missionStarted" },
-          actions: [ { type: "showDialogue", speaker: "speaker.rukhar", text: "m1.dlg.intro" } ] },
+          actions: [ { type: "showDialogue", speaker: "speaker.rukhar", text: "m1.dlg.intro" },
+                     { type: "showDialogue", speaker: "speaker.foreman", text: "m1.dlg.intro_reply" } ] },
         { id: "found", when: { type: "unitEnteredRegion", region: { x: 20, z: 8, w: 24, d: 24 }, team: "player" },
           actions: [ { type: "completeObjective", id: "locate" },
                      { type: "showDialogue", speaker: "speaker.foreman", text: "m1.dlg.found" },
@@ -53,6 +55,7 @@ var mission = {
         { id: "forge_lit", when: { type: "objectiveCompleted", id: "gather" },
           actions: [ { type: "enableProduction", tag: "player_foundry", enabled: true },
                      { type: "showDialogue", speaker: "speaker.foreman", text: "m1.dlg.forge" },
+                     { type: "showDialogue", speaker: "speaker.rukhar", text: "m1.dlg.forge_reply" },
                      { type: "playAudio", sound: "produced" },
                      { type: "addObjective", id: "produce" } ] },
         { id: "scouts_arrive", when: { type: "objectiveCompleted", id: "produce" },

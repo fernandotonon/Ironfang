@@ -3,6 +3,7 @@
 //   Save.parse(text, "progress") -> { ok, data, migrated, error }   (never throws; data always usable)
 //   Save.serialize(data)         -> string
 .pragma library
+.import "Controls.js" as Controls
 
 var SCHEMA = 1
 
@@ -21,6 +22,7 @@ function emptyProgress() {
         survival: { bestWave: 0, bestScore: 0 },
         achievements: { unlocked: {}, progress: {} },    // id -> ISO time ; id -> number
         stats: {},                                        // name -> number
+        checkpoint: null,
         seenNarrative: []
     }
 }
@@ -31,7 +33,7 @@ function emptySettings() {
         savedAt: "",
         language: "",                                     // "" = Auto: launcher (QTMESH_LANG), then the system locale, then English
         audio: { master: 1.0, music: 0.35, effects: 0.8, voice: 1.0, muteUnfocused: true },
-        controls: { cameraSpeed: 1.0, zoomSensitivity: 1.0, edgeScroll: true, cameraShake: true },
+        controls: { keyBindings: Controls.defaultBindings(), cameraSpeed: 1.0, zoomSensitivity: 1.0, edgeScroll: true, cameraShake: true },
         accessibility: { subtitles: true, textSpeed: 1.0, uiScale: 1.0, reducedShake: false, highContrastSelection: false, colorBlindIndicators: false },
         display: { mode: "windowed", preset: "high" }
     }

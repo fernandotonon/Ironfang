@@ -21,11 +21,11 @@ OrbitCamera3D {
     panLeash: Math.max(mapSizeX, mapSizeZ) * 0.55
     yaw: 0
     pitch: 52
-    distance: 42
-    minPitch: 28
-    maxPitch: 82
-    minDistance: 10
-    maxDistance: 95
+    distance: 30
+    minPitch: 38
+    maxPitch: 72
+    minDistance: 16
+    maxDistance: 44
     minHeight: 3
     smoothMs: 90
     fieldOfView: 50

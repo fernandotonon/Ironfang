@@ -11,6 +11,7 @@ var mission = {
     kind: "scenario",                        // campaign | scenario | survival
     title: "scenario.classic_siege.title",
     description: "scenario.classic_siege.tagline",
+    briefing: { intro: "scenario.classic_siege.tagline", illustration: "assets/runtime/illustrations/classic_siege-v1.jpg" },
 
     map: {
         size: 64,

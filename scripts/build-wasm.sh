@@ -45,6 +45,7 @@ cp "$BUILD_DIR"/bin/ironfang.{html,js,wasm} "$BUILD_DIR"/bin/qtloader.js "$DEPLO
 [ -f "$BUILD_DIR/bin/qtlogo.svg" ] && cp "$BUILD_DIR/bin/qtlogo.svg" "$DEPLOY_DIR/"
 [ -f "$BUILD_DIR/bin/ironfang.worker.js" ] && cp "$BUILD_DIR/bin/ironfang.worker.js" "$DEPLOY_DIR/"
 cp external/clayground/docs/coi-serviceworker.js "$DEPLOY_DIR/"
+cp web/asset-preloader.mjs "$DEPLOY_DIR/"
 # Runtime 3D assets are not compiled into the wasm: ship them as files and let Qt's loader
 # preload them into the in-memory filesystem (/game/assets/...) - see ironfang-assets.json.
 mkdir -p "$DEPLOY_DIR/assets" && cp -R assets/runtime "$DEPLOY_DIR/assets/"

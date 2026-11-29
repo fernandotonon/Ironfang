@@ -51,7 +51,7 @@ function applyDamage(target, amount) {
 }
 
 function isHostile(a, b) {
-    return !!a && !!b && a.team !== b.team && b.team !== "neutral"
+    return !!a && !!b && a.team !== b.team && a.team !== "neutral" && b.team !== "neutral"
 }
 
 function isValidTarget(t) {

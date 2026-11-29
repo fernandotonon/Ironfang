@@ -130,5 +130,6 @@ function resetProgress(progress) {
     progress.achievements = { unlocked: {}, progress: {} }
     progress.stats = {}
     progress.seenNarrative = []
+    progress.checkpoint = null
     return progress
 }

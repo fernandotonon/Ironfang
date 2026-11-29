@@ -1,6 +1,7 @@
 // Mission 3 - Hold the Foundry. Defence on the existing wave system: a countdown before the
 // first wave, waves from the north plus flank groups from the west and east, an assault leader
-// (Ironhide Ogre) after the fifth wave. Completing it unlocks Survival (missions/campaign.js).
+// (Ironhide Ogre) after the fifth wave. Destroying the enemy base and clearing its troops
+// is an alternate victory route; the player is never required to wait for impossible waves.
 .pragma library
 
 var mission = {
@@ -9,7 +10,7 @@ var mission = {
     kind: "campaign",
     title: "mission.m3.title",
     description: "mission.m3.tagline",
-    briefing: { intro: "m3.brief" },
+    briefing: { intro: "m3.brief", illustration: "assets/runtime/illustrations/m3_hold-v1.jpg" },
 
     map: { size: 64, camera: { x: 32, z: 44, yaw: 0, pitch: 52, distance: 44 } },
     player: { iron: 300 },
@@ -60,6 +61,8 @@ var mission = {
     triggers: [
         { id: "intro", when: { type: "missionStarted" },
           actions: [ { type: "showDialogue", speaker: "speaker.rukhar", text: "m3.dlg.intro" } ] },
+        { id: "fortress_down", when: { type: "entityDestroyed", tag: "enemy_fortress" },
+          actions: [ { type: "message", text: "m3.msg.base_down" } ] },
         { id: "wave_warning", when: { type: "waveLaunched" }, repeat: true,
           actions: [ { type: "message", text: "m3.msg.wave" }, { type: "playAudio", sound: "wave_incoming" } ] },
         { id: "wave_done", when: { type: "waveCompleted" }, repeat: true,
@@ -84,7 +87,11 @@ var mission = {
         { id: "foundry_lost", when: { type: "entityDestroyed", tag: "player_foundry" },
           actions: [ { type: "failObjective", id: "protect" } ] },
         { id: "home_lost", when: { type: "entityDestroyed", tag: "player_fortress" },
-          actions: [ { type: "endMission", result: "defeat" } ] }
+          actions: [ { type: "endMission", result: "defeat" } ] },
+        // Last: due flank triggers resolve first, so surviving attackers cannot be ignored.
+        { id: "assault_eliminated", when: { type: "enemyDefeated", tag: "enemy_fortress",
+                                             protect: ["player_foundry", "player_fortress"] },
+          actions: [ { type: "endMission", result: "victory" } ] }
     ],
 
     outcome: { victory: "m3.victory", defeat: "m3.defeat" }

@@ -7,21 +7,22 @@ var mission = {
     id: "m2_stolen_mine",
     format: 1,
     kind: "campaign",
+    abilities: false,
     title: "mission.m2.title",
     description: "mission.m2.tagline",
-    briefing: { intro: "m2.brief" },
+    briefing: { intro: "m2.brief", illustration: "assets/runtime/illustrations/m2_stolen_mine-v1.jpg" },
 
     map: { size: 64, camera: { x: 18, z: 50, yaw: 0, pitch: 52, distance: 42 } },
     player: { iron: 200 },
     enemy: {
         producer: "enemy_outpost", target: "player_fortress",
-        waves: { startIron: 150, passiveIncomePerSecond: 1.2, firstWaveDelay: 240, waveInterval: 120,
+        waves: { startIron: 150, passiveIncomePerSecond: 1.2, firstWaveDelay: 100, waveInterval: 120,
                  waveBaseSize: 2, waveGrowth: 1, waveMaxSize: 6, ogreEveryNthWave: 0, garrisonMin: 1,
                  productionOrder: ["orc_warrior", "orc_archer"], rallyOffset: { x: -6, z: 6 } }
     },
     difficulty: {
-        story:    { enemy: { waves: { firstWaveDelay: 320, waveMaxSize: 4 } } },
-        warchief: { enemy: { waves: { firstWaveDelay: 200, waveBaseSize: 3, waveMaxSize: 8 } } }
+        story:    { enemy: { waves: { firstWaveDelay: 150, waveMaxSize: 4 } } },
+        warchief: { enemy: { waves: { firstWaveDelay: 75, waveBaseSize: 3, waveMaxSize: 8 } } }
     },
 
     entities: [

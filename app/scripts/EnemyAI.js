@@ -14,8 +14,8 @@ function create(cfg, difficultyName) {
         economy: Economy.create(cfg.startIron),
         incomePerSecond: cfg.passiveIncomePerSecond * d.incomeScale,
         nextWaveAt: cfg.firstWaveDelay * (d.firstWaveDelayScale || 1),
-        waveInterval: d.waveInterval,
-        waveGrowth: d.waveGrowth,
+        waveInterval: (cfg.waveInterval || Balance.enemy.waveInterval) * d.waveInterval / Balance.enemy.waveInterval,
+        waveGrowth: Math.max(0, (cfg.waveGrowth === undefined ? Balance.enemy.waveGrowth : cfg.waveGrowth) + d.waveGrowth - Balance.enemy.waveGrowth),
         wavesLaunched: 0,
         productionIndex: 0,
         state: "building",            // building | assembling | attacking (label for HUD/tests)
@@ -27,14 +27,12 @@ function create(cfg, difficultyName) {
 function nextType(ai, cfg) {
     var wave = ai.wavesLaunched + 1
     // an ogre joins every Nth wave: queue it once per such wave when affordable
-    if (cfg.ogreEveryNthWave && wave % cfg.ogreEveryNthWave === 0 && !ai.ogreQueuedForWave) {
+    if (cfg.ogreEveryNthWave && wave % cfg.ogreEveryNthWave === 0 && ai.ogreQueuedForWave !== wave) {
         if (Economy.canAfford(ai.economy, Balance.units.ironhide_ogre.cost)) {
-            ai.ogreQueuedForWave = wave
             return "ironhide_ogre"
         }
     }
     var t = cfg.productionOrder[ai.productionIndex % cfg.productionOrder.length]
-    ai.productionIndex++
     return t
 }
 
@@ -53,6 +51,10 @@ function step(ai, dt, cfg, world) {
         if (Economy.canAfford(ai.economy, Balance.units[t].cost) && world.canProduce(t)) {
             Economy.spend(ai.economy, Balance.units[t].cost)
             world.produce(t)
+            const wave = ai.wavesLaunched + 1
+            const bonusOgre = t === "ironhide_ogre" && cfg.ogreEveryNthWave && wave % cfg.ogreEveryNthWave === 0 && ai.ogreQueuedForWave !== wave
+            if (bonusOgre) ai.ogreQueuedForWave = wave
+            else ai.productionIndex++
         }
     }
 
@@ -61,9 +63,10 @@ function step(ai, dt, cfg, world) {
     ai.state = idle.length >= target ? "assembling" : "building"
 
     // launch: timer elapsed and enough bodies beyond the garrison minimum
-    var available = Math.max(0, idle.length - cfg.garrisonMin)
-    if (world.time >= ai.nextWaveAt && available >= Math.max(1, Math.min(target, available))) {
-        var send = idle.slice(0, Math.max(1, Math.min(target, available)))
+    var available = Math.max(0, idle.length - Math.max(0, cfg.garrisonMin - (world.garrisonDefenders || 0)))
+    var required = Math.max(1, target)
+    if (world.time >= ai.nextWaveAt && available >= required) {
+        var send = idle.slice(0, required)
         if (send.length > 0 && world.playerFortress) {
             world.launchWave(send, world.playerFortress)
             ai.wavesLaunched++
@@ -76,4 +79,12 @@ function step(ai, dt, cfg, world) {
         // not enough units yet: retry shortly rather than waiting a full interval
         ai.nextWaveAt = world.time + 8
     }
+}
+
+// If overlapping waves are cleared together, credit every launched wave, not just the last.
+function completedWaves(ai, lastCompleted, units) {
+    if (!ai || ai.wavesLaunched <= lastCompleted || units.some(u => u.alive && u.team === "enemy" && u.inWave)) return []
+    const completed = []
+    for (let wave = lastCompleted + 1; wave <= ai.wavesLaunched; ++wave) completed.push(wave)
+    return completed
 }

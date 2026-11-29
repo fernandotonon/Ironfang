@@ -24,7 +24,7 @@ function add(s, def) {
         return existing
     }
     var o = {
-        id: def.id, text: def.text || def.id,
+        id: def.id, text: def.text || def.id, textArgs: def.textArgs || {},
         primary: def.primary !== false && !def.optional, optional: def.optional === true,
         state: def.hidden ? "hidden" : "active",
         progress: def.progress || null,             // declarative spec (see step)
@@ -158,7 +158,7 @@ function anyPrimaryFailed(s) {
 function primaryText(s, translate) {
     var o = activePrimary(s)
     if (!o) return ""
-    var text = translate ? translate(o.text) : o.text
+    var text = translate ? translate(o.text, o.textArgs) : o.text
     if (o.progress && o.progress.type === "entityHp" && o.target > 0) return text + " (" + o.current + " HP)"
     if (o.progress && o.progress.type === "unitCount" && o.progress.op === "<=") return text + " (" + o.current + ")"
     if (o.target > 0) return text + " (" + o.current + "/" + o.target + ")"

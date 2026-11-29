@@ -72,3 +72,17 @@ cap 8). Warchief: ×0.7 iron, earlier and bigger waves (M2 3:20, 3→8; M3 2:00,
 Measured with `--autotest-m1` (8×, Warrior): Mission 1 chain completes in ~76 match seconds of
 scripted play with the scouts arriving ~35 s after the Foundry is relit. Missions 2 and 3 have
 only been smoke-loaded (`--smoke`) and need human play for pacing.
+
+## Tactical pass — 2026-11-09
+
+Campaign defenders now patrol locally and assist attacked allies. Named/static guards stay
+at their objectives; produced reinforcements supply raids. Wave sizes must assemble beyond
+the required remaining garrison, and production rotation advances only on successful queuing.
+Authored wave interval is multiplied by the difficulty interval divided by Warrior's 85 s;
+authored growth receives the difficulty growth delta from Warrior (clamped at zero).
+
+First-wave configured delays: M2 Story 150 / Warrior 100 / Warchief 75 s, M5/M6 120 s,
+M7 100 s. The existing first-wave difficulty multiplier still applies (Story ×1.4,
+Warchief ×0.8), and a raid waits for an assembled squad. M1's tutorial and M3's authored
+preparation clock are preserved. Unit base damage, health and recruitment prices are unchanged.
+This needs human balance review, particularly M3's now-honoured growth and later siege pressure.

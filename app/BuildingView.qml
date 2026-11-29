@@ -18,10 +18,13 @@ Node {
     readonly property bool isBuilding: true
     property string team: "neutral"          // player | enemy | neutral
     property string assetBase: ""
+    property bool highContrast: false
     property bool useModel: true
 
     property real hp: 100
     property real maxHp: 100
+    // Rescued cages disappear; destroyed combat structures retain their wreckage.
+    visible: alive || stats.rescue !== true
     property bool alive: true
     property bool untargetable: stats.obstacle === true || stats.resource === true
     property real iron: 0                    // resource nodes
@@ -34,6 +37,7 @@ Node {
     property bool hovered: false
     property real camYaw: 0
     property real camPitch: 45
+    property real cooldown: 0
     property real hitFlash: 0                // 0..1, decays
 
     readonly property real footW: stats.footprint ? stats.footprint.w : 4
@@ -53,6 +57,20 @@ Node {
     // destruction: the structure sinks and tilts into the ground, leaving a dark scorched slab
     property real ruin: root.alive ? 0 : 1
     Behavior on ruin { NumberAnimation { duration: 1800; easing.type: Easing.InQuad } }
+
+    Model {
+        visible: !root.stats.obstacle
+        source: "#Rectangle"
+        eulerRotation.x: -90
+        y: 0.012
+        scale: Qt.vector3d(root.footW * 0.018, root.footD * 0.018, 1)
+        materials: PrincipledMaterial {
+            alphaMode: PrincipledMaterial.Blend
+            lighting: PrincipledMaterial.NoLighting
+            baseColorMap: Texture { source: root.assetBase ? root.assetBase + "assets/runtime/environment/contact.png" : Qt.resolvedUrl("assets/runtime/environment/contact.png") }
+        }
+        pickable: false
+    }
 
     Loader3D {
         id: modelLoader
@@ -97,7 +115,7 @@ Node {
         selected: root.selected
         hovered: root.hovered && !root.selected
         showNose: false
-        tone: root.team === "enemy" ? "#c9432e" : (root.team === "player" ? "#e0b24a" : "#9ab0c0")
+        tone: root.team === "enemy" ? (root.highContrast ? "#ffb057" : "#c9432e") : (root.team === "player" ? (root.highContrast ? "#6fe7ff" : "#e0b24a") : "#9ab0c0")
         height: 0.06
         thickness: 0.22
         eulerRotation.y: -root.eulerRotation.y

@@ -6,6 +6,7 @@ import QtQuick
 import "scripts/Campaign.js" as Campaign
 import "scripts/Mission.js" as Mission
 import "config/balance.js" as Balance
+import "scripts/Controls.js" as Controls
 
 Item {
     id: fe
@@ -13,6 +14,19 @@ Item {
     property var progress: null              // Save progress document
     property var settings: null              // Save settings document
     property string screen: "menu"
+    property string remappingAction: ""
+    readonly property real textScale: game ? game.uiTextScale : 1
+    onScreenChanged: if (screen !== "settings") remappingAction = ""
+    Keys.onPressed: (event) => {
+        if (!remappingAction) { event.accepted = false; return }
+        if (event.key === Qt.Key_Escape) remappingAction = ""
+        else if (Controls.keyLabel(event.key)) {
+            settings.controls.keyBindings = Controls.assign(settings.controls.keyBindings, remappingAction, event.key)
+            remappingAction = ""; settingsEdited()
+        }
+        event.accepted = true
+        if (!remappingAction && game) game.forceActiveFocus()
+    }
     property string selectedMission: ""      // campaign map -> briefing
     property string selectedDifficulty: progress ? progress.campaign.lastDifficulty : "warrior"
     property var lastResult: null            // set by the game after a match
@@ -21,6 +35,7 @@ Item {
 
     signal startMissionRequested(string missionId, string difficulty)
     signal resumeRequested()
+    signal checkpointResumeRequested()
     signal restartRequested()
     signal quitToMenuRequested()
     signal showcaseRequested()
@@ -51,6 +66,13 @@ Item {
     readonly property var briefingInfo: Campaign.info(selectedMission)
 
     Rectangle { anchors.fill: parent; color: fe.screen === "paused" || fe.screen === "results" ? "#a814161a" : "#f214161a" }
+    Image {
+        anchors.fill: parent
+        visible: ["menu", "campaign", "settings", "credits"].indexOf(fe.screen) >= 0
+        readonly property string art: "assets/runtime/illustrations/" + (fe.screen === "menu" ? "m2_stolen_mine" : "m6_traitors_gate") + "-v1.jpg"
+        source: fe.game && fe.game.assetBase ? fe.game.assetBase + art : Qt.resolvedUrl(art)
+        fillMode: Image.PreserveAspectCrop; asynchronous: true; opacity: 0.22
+    }
     MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onWheel: (w) => w.accepted = true }
 
     // ---- shared components -------------------------------------------------------------------
@@ -67,36 +89,38 @@ Item {
         opacity: usable ? 1 : 0.75
         Column {
             anchors.centerIn: parent; spacing: 2; width: mb.width - 24
-            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; text: mb.label; color: mb.usable ? fe.ink : fe.dim; font.pixelSize: 15; font.letterSpacing: 1 }
-            Text { id: noteText; visible: mb.note !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: mb.note; color: fe.dim; font.pixelSize: 11; lineHeight: 1.1 }
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11; text: mb.label; color: mb.usable ? fe.ink : fe.dim; font.pixelSize: 15 * fe.textScale; font.letterSpacing: 1 }
+            Text { id: noteText; visible: mb.note !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: mb.note; color: fe.dim; font.pixelSize: 11 * fe.textScale; lineHeight: 1.1 }
         }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: mb.usable; onClicked: mb.clicked() }
     }
-    component Heading: Text { color: fe.gold; font.pixelSize: 40; font.bold: true; font.letterSpacing: 6; anchors.horizontalCenter: parent.horizontalCenter; horizontalAlignment: Text.AlignHCenter }
-    component Body: Text { color: fe.ink; font.pixelSize: 14; wrapMode: Text.WordWrap; lineHeight: 1.3 }
-    component Small: Text { color: fe.faint; font.pixelSize: 12; wrapMode: Text.WordWrap }
+    component Heading: Text { color: fe.gold; font.pixelSize: 40 * fe.textScale; font.bold: true; font.letterSpacing: 6; anchors.horizontalCenter: parent.horizontalCenter; horizontalAlignment: Text.AlignHCenter }
+    component Body: Text { color: fe.ink; font.pixelSize: 14 * fe.textScale; wrapMode: Text.WordWrap; lineHeight: 1.3 }
+    component Small: Text { color: fe.faint; font.pixelSize: 12 * fe.textScale; wrapMode: Text.WordWrap }
     component Footer: Text {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 14 }
-        text: Loc.tr("credits.footer"); color: fe.dim; font.pixelSize: 12
+        text: Loc.tr("credits.footer"); color: fe.dim; font.pixelSize: 12 * fe.textScale
     }
     component Slider: Item {
         id: sl
         property real value: 0.5
+        property real minimum: 0
+        property real maximum: 1
         property string label: ""
         signal moved(real v)
         width: 320; height: 34
-        Text { text: sl.label; color: fe.ink; font.pixelSize: 13; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
+        Text { width: 112; wrapMode: Text.WordWrap; text: sl.label; color: fe.ink; font.pixelSize: 13 * fe.textScale; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
         Rectangle {
             id: track; width: 150; height: 8; radius: 4; color: "#2a2620"; border.color: fe.edge
             anchors { right: pct.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-            Rectangle { width: parent.width * sl.value; height: parent.height; radius: 4; color: fe.gold }
+            Rectangle { width: parent.width * Math.max(0, Math.min(1, (sl.value - sl.minimum) / (sl.maximum - sl.minimum))); height: parent.height; radius: 4; color: fe.gold }
             MouseArea {
                 anchors.fill: parent; anchors.margins: -8
-                onPressed: (m) => sl.moved(Math.max(0, Math.min(1, (m.x - 8) / track.width)))
-                onPositionChanged: (m) => { if (pressed) sl.moved(Math.max(0, Math.min(1, (m.x - 8) / track.width))) }
+                onPressed: (m) => sl.moved(sl.minimum + (sl.maximum - sl.minimum) * Math.max(0, Math.min(1, (m.x - 8) / track.width)))
+                onPositionChanged: (m) => { if (pressed) sl.moved(sl.minimum + (sl.maximum - sl.minimum) * Math.max(0, Math.min(1, (m.x - 8) / track.width))) }
             }
         }
-        Text { id: pct; text: Math.round(sl.value * 100) + "%"; color: fe.faint; font.pixelSize: 12; width: 38; horizontalAlignment: Text.AlignRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
+        Text { id: pct; text: Math.round(sl.value * 100) + "%"; color: fe.faint; font.pixelSize: 12 * fe.textScale; width: 38; horizontalAlignment: Text.AlignRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
     }
     // Dropdown: closed looks like a MenuButton; opens a list of { code, name } options under it.
     component Dropdown: Item {
@@ -118,13 +142,13 @@ Item {
             border.color: fe.edge; border.width: 1
             Text {
                 anchors { left: parent.left; right: chevron.left; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 8 }
-                text: dd.currentLabel; color: fe.ink; font.pixelSize: 15; font.letterSpacing: 1
+                text: dd.currentLabel; color: fe.ink; font.pixelSize: 15 * fe.textScale; font.letterSpacing: 1
                 elide: Text.ElideRight
             }
             Text {
                 id: chevron
                 anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                text: dd.open ? "▴" : "▾"; color: fe.gold; font.pixelSize: 14
+                text: dd.open ? "▴" : "▾"; color: fe.gold; font.pixelSize: 14 * fe.textScale
             }
             MouseArea { id: faceMa; anchors.fill: parent; hoverEnabled: true; onClicked: dd.open = !dd.open }
         }
@@ -152,7 +176,7 @@ Item {
                             border.color: modelData.code === dd.value ? fe.gold : "transparent"; border.width: 1
                             Text {
                                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 12 }
-                                text: parent.modelData.name; color: fe.ink; font.pixelSize: 14; elide: Text.ElideRight
+                                text: parent.modelData.name; color: fe.ink; font.pixelSize: 14 * fe.textScale; elide: Text.ElideRight
                             }
                             MouseArea {
                                 id: rowMa; anchors.fill: parent; hoverEnabled: true
@@ -176,7 +200,7 @@ Item {
         property string label: ""
         signal toggled(bool v)
         width: 320; height: 30
-        Text { text: tg.label; color: fe.ink; font.pixelSize: 13; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
+        Text { text: tg.label; color: fe.ink; font.pixelSize: 13 * fe.textScale; anchors { left: parent.left; verticalCenter: parent.verticalCenter } }
         Rectangle {
             width: 44; height: 22; radius: 11; color: tg.checked ? "#4a3620" : "#2a2620"; border.color: tg.checked ? fe.gold : fe.edge
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -193,10 +217,15 @@ Item {
     // ---- main menu -------------------------------------------------------------------------------
     Item {
         anchors.fill: parent; visible: fe.screen === "menu"
+        Flickable {
+            id: menuScroll
+            anchors.fill: parent; clip: true; contentWidth: width; contentHeight: Math.max(height, menuContent.implicitHeight + 80)
         Column {
-            anchors.centerIn: parent; spacing: 8; width: 320
-            Heading { text: "IRONFANG"; font.pixelSize: 64; font.letterSpacing: 8 }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: Loc.tr("game.subtitle"); color: fe.ink; font.pixelSize: 22; font.letterSpacing: 6 }
+            id: menuContent
+            x: (menuScroll.width - width) / 2; y: Math.max(30, (menuScroll.height - implicitHeight) / 2)
+            spacing: 8; width: 320
+            Heading { text: "IRONFANG"; font.pixelSize: 64 * fe.textScale; font.letterSpacing: 8 }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: Loc.tr("game.subtitle"); color: fe.ink; font.pixelSize: 22 * fe.textScale; font.letterSpacing: 6 }
             Small { anchors.horizontalCenter: parent.horizontalCenter; width: fe.width - 40; horizontalAlignment: Text.AlignHCenter; text: Loc.tr("game.tagline") }
             Item { width: 1; height: 16 }
             MenuButton {
@@ -206,18 +235,14 @@ Item {
                 note: next ? Loc.tr("menu.continue_note", { mission: fe.missionTitle(Campaign.info(next)) }) : ""
                 onClicked: { fe.selectedMission = next; fe.screen = "briefing" }
             }
+            MenuButton { visible: fe.checkpointAvailable; label: Loc.tr("checkpoint.resume"); note: fe.checkpointNote(); onClicked: fe.checkpointResumeRequested() }
             MenuButton { label: Loc.tr("menu.campaign"); primary: !(fe.progress && fe.progress.campaign.started); onClicked: fe.screen = "campaign" }
-            MenuButton {
-                readonly property bool unlocked: (void fe.progressRev, fe.progress ? Campaign.survivalUnlocked(fe.progress) : false)
-                label: Loc.tr("menu.survival"); usable: false
-                note: unlocked ? Loc.tr("menu.coming_later") : Loc.tr("menu.survival_locked")
-            }
             MenuButton { label: Loc.tr("menu.skirmish"); note: Loc.tr("scenario.classic_siege.title"); onClicked: { fe.selectedMission = "classic_siege"; fe.screen = "briefing" } }
-            MenuButton { label: Loc.tr("menu.codex"); usable: false; note: Loc.tr("menu.coming_later") }
             MenuButton { label: Loc.tr("menu.showcase"); onClicked: fe.showcaseRequested() }
             MenuButton { label: Loc.tr("menu.settings"); onClicked: fe.screen = "settings" }
             MenuButton { label: Loc.tr("menu.credits"); onClicked: fe.screen = "credits" }
             MenuButton { visible: fe.desktop; label: Loc.tr("menu.exit"); onClicked: fe.exitRequested() }
+        }
         }
         Footer {}
     }
@@ -225,9 +250,13 @@ Item {
     // ---- campaign map (list form until the illustrated map exists - docs/asset-requests.md) -------
     Item {
         anchors.fill: parent; visible: fe.screen === "campaign"
+        Flickable {
+            id: campaignScroll
+            anchors.fill: parent; clip: true; contentWidth: width; contentHeight: Math.max(height, campaignContent.implicitHeight + 80)
         Column {
-            anchors { top: parent.top; topMargin: 40; horizontalCenter: parent.horizontalCenter }
-            spacing: 10; width: Math.min(parent.width - 40, 760)
+            id: campaignContent
+            x: (campaignScroll.width - width) / 2; y: 30
+            spacing: 10; width: Math.min(campaignScroll.width - 40, 760)
             Heading { text: Loc.tr("campaign.title") }
             Small { anchors.horizontalCenter: parent.horizontalCenter; text: Loc.tr("campaign.subtitle") }
             Item { width: 1; height: 6 }
@@ -250,12 +279,20 @@ Item {
                         Rectangle {
                             width: 36; height: 36; radius: 18; anchors.verticalCenter: parent.verticalCenter
                             color: card.completed ? "#4a3620" : "#24211d"; border.color: card.playable ? fe.gold : "#4a4038"
-                            Text { anchors.centerIn: parent; text: card.modelData.number; color: card.playable ? fe.gold : fe.dim; font.pixelSize: 16; font.bold: true }
+                            Text { anchors.centerIn: parent; text: card.modelData.number; color: card.playable ? fe.gold : fe.dim; font.pixelSize: 16 * fe.textScale; font.bold: true }
+                        }
+                        Image {
+                            visible: card.width >= 550
+                            width: 80; height: 46; anchors.verticalCenter: parent.verticalCenter
+                            readonly property string art: card.modelData.definition ? card.modelData.definition.briefing.illustration : ""
+                            source: art ? (fe.game && fe.game.assetBase ? fe.game.assetBase + art : Qt.resolvedUrl(art)) : ""
+                            fillMode: Image.PreserveAspectCrop; asynchronous: true
                         }
                         Column {
+                            width: Math.max(140, card.width - (card.width >= 550 ? 280 : 170))
                             anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                            Text { text: Loc.tr(card.modelData.titleKey); color: card.playable ? fe.ink : fe.dim; font.pixelSize: 16; font.bold: true }
-                            Small { text: !card.unlocked ? Loc.tr("campaign.locked", { n: card.modelData.number - 1 })
+                            Text { width: parent.width; elide: Text.ElideRight; text: Loc.tr(card.modelData.titleKey); color: card.playable ? fe.ink : fe.dim; font.pixelSize: 16 * fe.textScale; font.bold: true }
+                            Small { width: parent.width; maximumLineCount: 1; elide: Text.ElideRight; text: !card.unlocked ? Loc.tr("campaign.locked", { n: card.modelData.number - 1 })
                                           : !card.authored ? Loc.tr("campaign.in_development")
                                           : Loc.tr(card.modelData.taglineKey) }
                         }
@@ -265,7 +302,7 @@ Item {
                         spacing: 8
                         Small { visible: card.completed; text: fe.medalName(card.bestMedal); anchors.verticalCenter: parent.verticalCenter }
                         MedalDot { visible: card.completed; medal: card.bestMedal; anchors.verticalCenter: parent.verticalCenter }
-                        Text { visible: !card.unlocked; text: "🔒"; color: fe.dim; font.pixelSize: 16 }
+                        Text { visible: !card.unlocked; text: "🔒"; color: fe.dim; font.pixelSize: 16 * fe.textScale }
                     }
                     MouseArea { id: cma; anchors.fill: parent; hoverEnabled: true; enabled: card.playable; onClicked: { fe.selectedMission = card.modelData.id; fe.screen = "briefing" } }
                 }
@@ -276,6 +313,7 @@ Item {
                 MenuButton { width: 200; label: Loc.tr("common.back"); onClicked: fe.screen = "menu" }
                 MenuButton { width: 200; visible: fe.progress && fe.progress.campaign.started; label: Loc.tr("campaign.reset"); onClicked: confirmReset.visible = true }
             }
+        }
         }
         Rectangle {
             id: confirmReset
@@ -292,19 +330,30 @@ Item {
         }
     }
 
+    readonly property bool checkpointAvailable: (void progressRev, game ? game.hasCheckpoint() : false)
+    function checkpointNote() {
+        void progressRev
+        const saved = progress && progress.checkpoint
+        return saved ? Loc.tr("checkpoint.note", {mission: missionTitle(Campaign.info(saved.missionId)), time: Loc.fmtTime(saved.time)}) : ""
+    }
+
     // ---- briefing -------------------------------------------------------------------------------
     Item {
+        id: briefingPage
         anchors.fill: parent; visible: fe.screen === "briefing"
         readonly property var m: fe.briefingMission
         readonly property var info: fe.briefingInfo
-        Row {
+        Flickable {
+            id: briefingScroll
+            anchors.fill: parent; clip: true; contentWidth: width; contentHeight: Math.max(height, briefRow.implicitHeight + 80)
+        Grid {
             id: briefRow
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.max(28, (fe.height - height) / 2 - 20)
+            columns: fe.width >= 900 ? 2 : 1
+            x: (briefingScroll.width - width) / 2; y: 30
             spacing: 28
             // illustration (mission art) or a labelled dummy panel until it exists (docs/asset-requests.md)
             Rectangle {
-                width: 340; height: 220; radius: 8; color: "#24211d"; border.color: fe.edge; clip: true
+                width: briefRow.columns === 2 ? 340 : Math.min(fe.width - 40, 440); height: width * 9 / 16; radius: 8; color: "#24211d"; border.color: fe.edge; clip: true
                 readonly property string art: fe.briefingMission && fe.briefingMission.briefing.illustration ? fe.briefingMission.briefing.illustration : ""
                 Image {
                     anchors.fill: parent; anchors.margins: 1
@@ -315,46 +364,47 @@ Item {
                 Column {
                     visible: parent.art === ""
                     anchors.centerIn: parent; spacing: 6
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: parent.parent.parent.parent.info && parent.parent.parent.parent.info.number ? parent.parent.parent.parent.info.number : "⚔"; color: fe.gold; font.pixelSize: 56; font.bold: true }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: briefingPage.info && briefingPage.info.number ? briefingPage.info.number : "⚔"; color: fe.gold; font.pixelSize: 56 * fe.textScale; font.bold: true }
                     Small { anchors.horizontalCenter: parent.horizontalCenter; text: Loc.tr("briefing.illustration_placeholder") }
                 }
             }
             Column {
-                width: 440; spacing: 10
-                Text { text: parent.parent.parent.info ? Loc.tr(parent.parent.parent.info.titleKey) : ""; color: fe.gold; font.pixelSize: 30; font.bold: true; font.letterSpacing: 2 }
+                id: briefDetails
+                width: Math.min(fe.width - 40, 440); spacing: 10
+                Text { width: parent.width; wrapMode: Text.WordWrap; text: briefingPage.info ? Loc.tr(briefingPage.info.titleKey) : ""; color: fe.gold; font.pixelSize: 30 * fe.textScale; font.bold: true; font.letterSpacing: 2 }
                 Body {
                     width: parent.width
-                    text: { const m = parent.parent.parent.m; return m ? (m.briefing.intro ? Loc.trOr(m.briefing.intro) : Loc.trOr(m.description)) : Loc.tr("briefing.unavailable") }
+                    text: { const m = briefingPage.m; return m ? (m.briefing.intro ? Loc.trOr(m.briefing.intro) : Loc.trOr(m.description)) : Loc.tr("briefing.unavailable") }
                 }
-                Text { text: Loc.tr("briefing.objectives"); color: fe.gold; font.pixelSize: 13; font.bold: true; topPadding: 6 }
+                Text { text: Loc.tr("briefing.objectives"); color: fe.gold; font.pixelSize: 13 * fe.textScale; font.bold: true; topPadding: 6 }
                 Repeater {
-                    model: parent.parent.parent.m ? parent.parent.parent.m.objectives.filter(o => !o.hidden) : []
-                    Small { required property var modelData; width: 440; text: (modelData.optional ? "◇ " + Loc.tr("objective.optional_prefix") + " " : "◆ ") + Loc.trOr(modelData.text); color: modelData.optional ? fe.faint : fe.ink }
+                    model: briefingPage.m ? briefingPage.m.objectives.filter(o => !o.hidden) : []
+                    Small { required property var modelData; width: briefDetails.width; text: (modelData.optional ? "◇ " + Loc.tr("objective.optional_prefix") + " " : "◆ ") + Loc.trOr(modelData.text, modelData.textArgs); color: modelData.optional ? fe.faint : fe.ink }
                 }
-                Text { text: Loc.tr("briefing.medals"); color: fe.gold; font.pixelSize: 13; font.bold: true; topPadding: 6 }
+                Text { text: Loc.tr("briefing.medals"); color: fe.gold; font.pixelSize: 13 * fe.textScale; font.bold: true; topPadding: 6 }
                 Column {
-                    readonly property var crit: parent.parent.parent.m ? Campaign.criteria(parent.parent.parent.m, fe.selectedDifficulty) : { steel: [], gold: [] }
+                    readonly property var crit: briefingPage.m ? Campaign.criteria(briefingPage.m, fe.selectedDifficulty) : { steel: [], gold: [] }
                     spacing: 2
-                    Row { spacing: 8; MedalDot { medal: "iron"; anchors.verticalCenter: parent.verticalCenter } Small { text: Loc.tr("medal.iron") + " — " + Loc.tr("medal.criteria.complete") } }
+                    Row { spacing: 8; MedalDot { medal: "iron"; anchors.verticalCenter: parent.verticalCenter } Small { width: briefDetails.width - 26; text: Loc.tr("medal.iron") + " — " + Loc.tr("medal.criteria.complete") } }
                     Row { spacing: 8; MedalDot { medal: "steel"; anchors.verticalCenter: parent.verticalCenter }
-                          Small { text: Loc.tr("medal.steel") + " — " + (parent.parent.crit.steel.length ? parent.parent.crit.steel.map(c => Loc.tr(c.key, c.args)).join(", ") : Loc.tr("medal.criteria.none")) } }
+                          Small { width: briefDetails.width - 26; text: Loc.tr("medal.steel") + " — " + (parent.parent.crit.steel.length ? parent.parent.crit.steel.map(c => Loc.tr(c.key, c.args)).join(", ") : Loc.tr("medal.criteria.none")) } }
                     Row { spacing: 8; MedalDot { medal: "gold"; anchors.verticalCenter: parent.verticalCenter }
-                          Small { text: Loc.tr("medal.gold") + " — " + (parent.parent.crit.gold.length ? parent.parent.crit.gold.map(c => Loc.tr(c.key, c.args)).join(", ") : Loc.tr("medal.criteria.none")) } }
+                          Small { width: briefDetails.width - 26; text: Loc.tr("medal.gold") + " — " + (parent.parent.crit.gold.length ? parent.parent.crit.gold.map(c => Loc.tr(c.key, c.args)).join(", ") : Loc.tr("medal.criteria.none")) } }
                 }
-                Text { text: Loc.tr("briefing.difficulty"); color: fe.gold; font.pixelSize: 13; font.bold: true; topPadding: 6 }
+                Text { text: Loc.tr("briefing.difficulty"); color: fe.gold; font.pixelSize: 13 * fe.textScale; font.bold: true; topPadding: 6 }
                 Row {
-                    spacing: 8
+                    width: parent.width; spacing: 8
                     Repeater {
                         model: Balance.difficultyOrder
                         Rectangle {
                             required property string modelData
-                            width: 156; height: 56; radius: 5
+                            width: (parent.width - 16) / 3; height: 64; radius: 5
                             color: fe.selectedDifficulty === modelData ? "#4a3620" : "#2b2418"
                             border.color: fe.selectedDifficulty === modelData ? fe.gold : fe.edge
                             Column {
-                                anchors.centerIn: parent; spacing: 1
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: fe.difficultyName(parent.parent.modelData); color: fe.ink; font.pixelSize: 14 }
-                                Small { anchors.horizontalCenter: parent.horizontalCenter; text: Loc.tr("difficulty." + parent.parent.modelData + ".note"); font.pixelSize: 10; width: 146; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; lineHeight: 1.05 }
+                                anchors.centerIn: parent; width: parent.width - 10; spacing: 1
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: fe.difficultyName(parent.parent.modelData); color: fe.ink; font.pixelSize: 14 * fe.textScale }
+                                Small { anchors.horizontalCenter: parent.horizontalCenter; text: Loc.tr("difficulty." + parent.parent.modelData + ".note"); font.pixelSize: 10 * fe.textScale; width: 146; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; lineHeight: 1.05 }
                             }
                             MouseArea { anchors.fill: parent; onClicked: fe.selectedDifficulty = parent.modelData }
                         }
@@ -368,10 +418,11 @@ Item {
                 Item { width: 1; height: 8 }
                 Row {
                     spacing: 10
-                    MenuButton { width: 220; primary: true; usable: parent.parent.parent.parent.m !== null; label: Loc.tr("briefing.start"); onClicked: fe.startMissionRequested(fe.selectedMission, fe.selectedDifficulty) }
-                    MenuButton { width: 160; label: Loc.tr("common.back"); onClicked: fe.screen = Campaign.isCampaignMission(fe.selectedMission) ? "campaign" : "menu" }
+                    MenuButton { width: (briefDetails.width - 10) / 2; primary: true; usable: briefingPage.m !== null; label: Loc.tr("briefing.start"); onClicked: fe.startMissionRequested(fe.selectedMission, fe.selectedDifficulty) }
+                    MenuButton { width: (briefDetails.width - 10) / 2; label: Loc.tr("common.back"); onClicked: fe.screen = Campaign.isCampaignMission(fe.selectedMission) ? "campaign" : "menu" }
                 }
             }
+        }
         }
     }
 
@@ -393,13 +444,13 @@ Item {
                     visible: col.r && col.r.victory
                     anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
                     MedalDot { medal: col.r ? col.r.medal : ""; width: 22; height: 22; radius: 11; anchors.verticalCenter: parent.verticalCenter }
-                    Text { text: col.r ? Loc.tr("results.medal", { medal: fe.medalName(col.r.medal) }) : ""; color: col.r ? fe.medalColor(col.r.medal) : fe.ink; font.pixelSize: 18; font.bold: true }
+                    Text { text: col.r ? Loc.tr("results.medal", { medal: fe.medalName(col.r.medal) }) : ""; color: col.r ? fe.medalColor(col.r.medal) : fe.ink; font.pixelSize: 18 * fe.textScale; font.bold: true }
                 }
                 Item { width: 1; height: 4 }
                 Grid {
                     columns: 2; columnSpacing: 30; rowSpacing: 4; anchors.horizontalCenter: parent.horizontalCenter
                     component Stat: Row { property string k: ""; property string v: ""; spacing: 8; width: 230
-                        Small { text: k; width: 150 } Text { text: v; color: fe.ink; font.pixelSize: 12; font.bold: true } }
+                        Small { text: k; width: 150 } Text { text: v; color: fe.ink; font.pixelSize: 12 * fe.textScale; font.bold: true } }
                     Stat { k: Loc.tr("results.time"); v: col.r ? Loc.fmtTime(col.r.time) : "" }
                     Stat { k: Loc.tr("results.iron_gathered"); v: col.r ? String(col.r.ironGathered) : "" }
                     Stat { k: Loc.tr("results.units_produced"); v: col.r ? String(col.r.unitsProduced) : "" }
@@ -411,7 +462,6 @@ Item {
                 }
                 Small { visible: col.r && col.r.newlyUnlocked.length > 0; anchors.horizontalCenter: parent.horizontalCenter; color: fe.gold
                         text: col.r ? Loc.tr("results.unlocked", { mission: col.r.newlyUnlocked.map(id => fe.missionTitle(Campaign.info(id))).join(", ") }) : "" }
-                Small { visible: col.r && col.r.survivalUnlocked; anchors.horizontalCenter: parent.horizontalCenter; color: fe.gold; text: Loc.tr("results.survival_unlocked") }
                 Item { width: 1; height: 8 }
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
@@ -428,6 +478,14 @@ Item {
         }
     }
 
+    Epilogue {
+        anchors.fill: parent
+        visible: fe.screen === "epilogue"
+        textScale: fe.textScale
+        assetBase: fe.game ? fe.game.assetBase : ""
+        onContinueRequested: fe.screen = "results"
+    }
+
     // ---- settings (persisted independently from progress) ------------------------------------------
     Item {
         id: settingsScreen
@@ -439,26 +497,44 @@ Item {
             for (let i = 0; i < Loc.languages.length; ++i) opts.push(Loc.languages[i])
             return opts
         }
+        Flickable {
+            id: settingsScroll
+            anchors.fill: parent; clip: true; contentWidth: width; contentHeight: Math.max(height, settingsContent.implicitHeight + 80)
         Column {
-            anchors.centerIn: parent; spacing: 10; width: 320
+            id: settingsContent
+            x: (settingsScroll.width - width) / 2; y: 30
+            spacing: 10; width: 320
             Heading { text: Loc.tr("settings.title") }
             Item { width: 1; height: 8 }
-            Text { text: Loc.tr("settings.language"); color: fe.gold; font.pixelSize: 13; font.bold: true }
+            Text { text: Loc.tr("settings.language"); color: fe.gold; font.pixelSize: 13 * fe.textScale; font.bold: true }
             Dropdown {
                 options: settingsScreen.languageOptions
                 value: fe.settings ? fe.settings.language : ""
                 onChosen: (code) => { fe.settings.language = code; fe.settingsEdited() }
             }
-            Text { text: Loc.tr("settings.audio"); color: fe.gold; font.pixelSize: 13; font.bold: true; topPadding: 8 }
+            Text { text: Loc.tr("settings.audio"); color: fe.gold; font.pixelSize: 13 * fe.textScale; font.bold: true; topPadding: 8 }
             Slider { label: Loc.tr("settings.master"); value: fe.settings ? fe.settings.audio.master : 1; onMoved: (v) => { fe.settings.audio.master = v; fe.settingsEdited() } }
             Slider { label: Loc.tr("settings.music"); value: fe.settings ? fe.settings.audio.music : 0.35; onMoved: (v) => { fe.settings.audio.music = v; fe.settingsEdited() } }
             Slider { label: Loc.tr("settings.effects"); value: fe.settings ? fe.settings.audio.effects : 0.8; onMoved: (v) => { fe.settings.audio.effects = v; fe.settingsEdited() } }
-            Text { text: Loc.tr("settings.controls"); color: fe.gold; font.pixelSize: 13; font.bold: true; topPadding: 8 }
-            Toggle { label: Loc.tr("settings.camera_shake"); checked: fe.settings ? fe.settings.controls.cameraShake : true; onToggled: (v) => { fe.settings.controls.cameraShake = v; fe.settingsEdited() } }
+            Text { text: Loc.tr("settings.controls"); color: fe.gold; font.pixelSize: 13 * fe.textScale; font.bold: true; topPadding: 8 }
+            Slider { label: Loc.tr("settings.camera_speed"); minimum: 0.5; maximum: 1.5; value: fe.game ? fe.game.cameraSpeed : 1; onMoved: (v) => { fe.settings.controls.cameraSpeed = v; fe.settingsEdited() } }
+            Slider { label: Loc.tr("settings.zoom_speed"); minimum: 0.5; maximum: 1.5; value: fe.game ? fe.game.zoomSensitivity : 1; onMoved: (v) => { fe.settings.controls.zoomSensitivity = v; fe.settingsEdited() } }
+            Repeater {
+                model: Controls.actions
+                MenuButton {
+                    required property string modelData
+                    label: Loc.tr("controls." + modelData) + "  ·  " + Controls.keyLabel(fe.game ? fe.game.keyBindings[modelData] : Controls.defaults[modelData])
+                    note: fe.remappingAction === modelData ? Loc.tr("controls.capture") : ""
+                    onClicked: { fe.remappingAction = modelData; fe.forceActiveFocus() }
+                }
+            }
+            MenuButton { label: Loc.tr("controls.reset"); onClicked: { fe.settings.controls.keyBindings = Controls.defaultBindings(); fe.settingsEdited() } }
+            Text { text: Loc.tr("settings.accessibility"); color: fe.gold; font.pixelSize: 13 * fe.textScale; font.bold: true; topPadding: 8 }
+            Slider { label: Loc.tr("settings.text_size"); minimum: 1; maximum: 1.25; value: fe.game ? fe.game.uiTextScale : 1; onMoved: (v) => { fe.settings.accessibility.uiScale = v; fe.settingsEdited() } }
             Toggle { label: Loc.tr("settings.high_contrast"); checked: fe.settings ? fe.settings.accessibility.highContrastSelection : false; onToggled: (v) => { fe.settings.accessibility.highContrastSelection = v; fe.settingsEdited() } }
-            Small { width: 320; text: Loc.tr("settings.more_later") }
             Item { width: 1; height: 8 }
             MenuButton { label: Loc.tr("common.back"); primary: true; onClicked: fe.screen = fe.game && fe.game.phase === "paused" ? "paused" : "menu" }
+        }
         }
     }
 
@@ -470,7 +546,7 @@ Item {
             Heading { text: Loc.tr("menu.credits") }
             Text {
                 width: Math.min(fe.width - 60, 720); wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-                color: fe.ink; font.pixelSize: 14; lineHeight: 1.3
+                color: fe.ink; font.pixelSize: 14 * fe.textScale; lineHeight: 1.3
                 text: Loc.tr("credits.body")
             }
             MenuButton { anchors.horizontalCenter: parent.horizontalCenter; label: Loc.tr("common.back"); primary: true; onClicked: fe.screen = "menu" }
@@ -482,9 +558,10 @@ Item {
         anchors.fill: parent; visible: fe.screen === "paused"
         Column {
             anchors.centerIn: parent; spacing: 8; width: 320
-            Heading { text: Loc.tr("pause.title"); font.pixelSize: 48 }
+            Heading { text: Loc.tr("pause.title"); font.pixelSize: 48 * fe.textScale }
             Item { width: 1; height: 10 }
             MenuButton { label: Loc.tr("pause.resume"); primary: true; onClicked: fe.resumeRequested() }
+            MenuButton { visible: fe.checkpointAvailable && fe.progress.checkpoint.missionId === fe.game.currentMissionId; label: Loc.tr("checkpoint.resume"); note: fe.checkpointNote(); onClicked: fe.checkpointResumeRequested() }
             MenuButton { label: Loc.tr("pause.restart"); onClicked: fe.restartRequested() }
             MenuButton { label: Loc.tr("menu.settings"); onClicked: fe.screen = "settings" }
             MenuButton { label: Loc.tr("pause.quit"); onClicked: fe.quitToMenuRequested() }

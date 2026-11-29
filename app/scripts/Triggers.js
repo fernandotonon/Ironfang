@@ -60,15 +60,26 @@ function evaluate(s, t, when, query) {
         }
         return s.time - base >= (when.seconds || 0)
     }
+    case "enemyDefeated": {
+        const producer = query.entityByTag(when.tag)
+        if (!producer || producer.alive !== false) return false
+        const protectedTags = when.protect || []
+        if (!protectedTags.every(function(tag) { const e = query.entityByTag(tag); return e && e.alive === true })) return false
+        return query.countUnits("enemy") === 0
+    }
     case "resourceReached": return query.iron() >= (when.amount || 0)
     case "unitCountReached": {
         var n = query.countUnits(when.team || "player", when.unitType)
         return (when.op === "<=") ? n <= when.count : n >= when.count
     }
-    case "unitEnteredRegion":
-        return query.units(when.team, when.unitType).some(function(u) { return inRegion(u, when.region) })
-    case "unitLeftRegion":
-        return !query.units(when.team, when.unitType).some(function(u) { return inRegion(u, when.region) })
+    case "unitEnteredRegion": {
+        const candidates = when.tag ? [query.entityByTag(when.tag)] : query.units(when.team, when.unitType)
+        return candidates.some(function(u) { return u && u.alive !== false && (!when.team || u.team === when.team) && inRegion(u, when.region) })
+    }
+    case "unitLeftRegion": {
+        const candidates = when.tag ? [query.entityByTag(when.tag)] : query.units(when.team, when.unitType)
+        return !candidates.some(function(u) { return u && u.alive !== false && (!when.team || u.team === when.team) && inRegion(u, when.region) })
+    }
     default: return false
     }
 }
@@ -121,10 +132,10 @@ function step(s, dt, ctx) {
             continue
         }
         var when = t.def.when
-        if (!ctx.query || ["timerElapsed", "resourceReached", "unitCountReached", "unitEnteredRegion", "unitLeftRegion"].indexOf(when.type) < 0) continue
-        var now = evaluate(s, t, when, ctx.query)
-        if (now && !t.was && gatesOpen(t, ctx)) arm(s, t, { type: when.type, time: s.time }, ctx)
-        t.was = now
+        if (!ctx.query || ["timerElapsed", "resourceReached", "unitCountReached", "unitEnteredRegion", "unitLeftRegion", "enemyDefeated"].indexOf(when.type) < 0) continue
+        var ready = evaluate(s, t, when, ctx.query) && gatesOpen(t, ctx)
+        if (ready && !t.was) arm(s, t, { type: when.type, time: s.time }, ctx)
+        t.was = ready
     }
 }
 

@@ -198,3 +198,17 @@ teams, duplicate tags/ids, unknown conditions/actions, dangling tag or objective
 bad `endMission.result`). `Mission.load` throws when the list is not empty.
 `tests/tst_mission.qml` covers the loader, objectives, triggers and the Classic Siege
 victory/defeat/restart flow.
+
+### Elimination alternative for a defensive mission
+
+`enemyDefeated` is a polled condition with `tag` naming the enemy producer and a nonempty
+`protect` list of friendly entity tags. It fires only when that producer exists and is
+destroyed, no living enemy units remain, and every protected entity is still alive.
+Mission 3 uses it with `enemy_fortress`, `player_foundry` and `player_fortress` to allow a
+successful counterattack instead of requiring waves from a destroyed producer. Its explicit
+victory ends mission processing immediately. Delayed flanks that have already arrived count
+as living enemies; future scheduled attackers cannot spawn after the mission has ended.
+
+Wave completion credits every newly cleared wave when overlapping waves are eliminated
+together. It does not increment while any living enemy wave unit remains or credit the
+same launched wave twice.

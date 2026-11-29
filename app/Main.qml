@@ -5,8 +5,10 @@ import QtQuick.Window
 
 Window {
     id: win
-    width: 1280
-    height: 800
+    width: Qt.application.arguments.indexOf("--small-window") >= 0 ? 960 : 1280
+    height: Qt.application.arguments.indexOf("--steam-capture") >= 0 ? 720 : Qt.application.arguments.indexOf("--small-window") >= 0 ? 640 : 800
+    minimumWidth: Qt.platform.os === "wasm" ? 0 : 960
+    minimumHeight: Qt.platform.os === "wasm" ? 0 : 640
     visible: true
     color: "#14161a"
     title: "Ironfang: The Broken Crown"

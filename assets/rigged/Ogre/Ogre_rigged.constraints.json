@@ -1,0 +1,19 @@
+{
+    "constraints": [
+        {
+            "aim": "-z",
+            "enabled": false,
+            "id": "con_1",
+            "influence": 1,
+            "owner": "bone:Ogre_rigged/Hips",
+            "target": "node:target",
+            "type": "look-at",
+            "up": "y"
+        }
+    ],
+    "meta": {
+        "entity": "Ogre_rigged",
+        "node": "Ogre_rigged"
+    },
+    "schema": "qtmesh-anim-constraints-v1"
+}

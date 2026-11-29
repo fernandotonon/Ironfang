@@ -59,6 +59,9 @@ try {
     } else if (m.method === "Runtime.exceptionThrown") {
       console.log("EXCEPTION:", m.params.exceptionDetails.text, m.params.exceptionDetails.exception?.description ?? "");
       fatal = true;
+    } else if (m.method === "Network.loadingFailed") {
+      console.log("NETWORK FAILED:", names[m.params.requestId] ?? m.params.requestId, m.params.errorText);
+      if (!m.params.canceled) fatal = true;
     } else if (m.method === "Network.loadingFinished") {
       bytes[m.params.requestId] = m.params.encodedDataLength;
     } else if (m.method === "Network.responseReceived") {

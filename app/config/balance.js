@@ -36,7 +36,7 @@ var buildings = {
     war_foundry:    { name: "War Foundry",    hp: 1400, produces: ["orc_warrior", "orc_archer", "ironhide_ogre"], footprint: { w: 8, d: 8 } },
     enemy_fortress: { name: "Enemy Fortress", hp: 2500, produces: [], footprint: { w: 10, d: 10 }, enemyProducer: true },
     enemy_outpost:  { name: "Bloodmaw Outpost", hp: 900, produces: [], footprint: { w: 6, d: 6 }, enemyProducer: true },
-    watchtower:     { name: "Watchtower",     hp: 500,  produces: [], footprint: { w: 3, d: 3 } },
+    watchtower:     { name: "Watchtower",     hp: 500, damage: 8, range: 9, cooldown: 1.8, projectileSpeed: 22, produces: [], footprint: { w: 3, d: 3 } },
     gate:           { name: "Bloodmaw Gate",  hp: 1200, produces: [], footprint: { w: 8, d: 2 }, destructible: true },   // M5+: blocks the path until destroyed
     prisoner_cage:  { name: "Prisoner Cage",  hp: 0,    produces: [], footprint: { w: 3, d: 3 }, obstacle: true, rescue: true },   // M4: rescue objective
     steam_vent:     { name: "Steam Vent",     hp: 0,    produces: [], footprint: { w: 4, d: 4 }, obstacle: true, hazard: true },   // M4: telegraphed hazard
@@ -53,6 +53,7 @@ var match = {
     startIron: 150,
     startWorkers: 3,
     startWarriors: 1,
+    assistRadius: 12,
     aggroRadius: 9,                   // auto-acquire targets within this distance
     leashRadius: 16,                  // stop chasing beyond this from where the chase started
     deathLinger: 2.4,                 // seconds a corpse stays (Death clip length)
@@ -95,3 +96,13 @@ function difficultyFor(name) { return difficulty[name] || difficulty[defaultDiff
 
 function unit(typeId) { return units[typeId] }
 function building(typeId) { return buildings[typeId] }
+
+// Tactical actions use existing units and animation clips; no separate hero subsystem.
+var abilities = {
+    orc_warrior: { id: "guard", duration: 8, cooldown: 18, damageTaken: 0.5, speedScale: 0.65 },
+    orc_archer: { id: "focus", duration: 8, cooldown: 20, bonusDamage: 0.5 },
+    ironhide_ogre: { id: "smash", radius: 3.5, damage: 45, buildingDamage: 100, cooldown: 22 },
+    goblin_worker: { id: "repair", range: 4, heal: 180, cost: 35, cooldown: 25 }
+}
+
+var veterancy = { thresholds: [0, 3, 8], damagePerRank: 0.1 }

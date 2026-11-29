@@ -1,0 +1,101 @@
+{
+  "captured_at_utc": "2026-11-09T23:27:34.763871+00:00",
+  "mission": "m5_hammerfall",
+  "raw_frames": 600,
+  "raw_dimensions": [
+    1280,
+    720
+  ],
+  "segments_seconds": [
+    [
+      0,
+      4
+    ],
+    [
+      5.2,
+      10
+    ],
+    [
+      11,
+      15
+    ],
+    [
+      25.6,
+      29.3
+    ],
+    [
+      32,
+      40.8
+    ]
+  ],
+  "runtime_units": {
+    "goblin": {
+      "sha256": "f747d23fd14d077cc634a03021a36b5cc4c27d0568911602b046e436d22ee8f2",
+      "files": 131
+    },
+    "orc": {
+      "sha256": "62cca3eea20f5af6f1096783b59b395b40806031a5b5d2313a918ac31d7b6b66",
+      "files": 194
+    },
+    "orc_archer": {
+      "sha256": "9f8d93da0dc8b406d88fc3488fbbbf542cfc7c36d896394913487c305919abef",
+      "files": 208
+    },
+    "ogre": {
+      "sha256": "9d1ffb46bc3ab7396f40b137420fb88df1f7d0d45bd816dd35aa55391c079de1",
+      "files": 110
+    }
+  },
+  "icons": {
+    "broken_cart.png": "0a59b09dddec32000e2d3007ac7617a52f9ada7391625d99b15271d427324f5e",
+    "clan_fortress.png": "96ff459d82d74a0cf9f5b101a8048d8fe7b628b6c483ffe3f57c174cc4f7f341",
+    "dead_tree.png": "9db9cc62b60809a0589c56f9789eb82b89eeb8b784ce7464de8bde7d8a49b5f4",
+    "enemy_fortress.png": "43a40ef17ad2c45a517838e70e9c3494e2cdb231f117f29de8735f0417c296a5",
+    "enemy_outpost.png": "32e302612324fb4d095e0df569d01a92397f6ed70f3756d8dd80955978e08840",
+    "gate.png": "e4391456da5c563709523589a0c13bdcbc44c83fdaeeb09b77351e05f42b56e0",
+    "goblin_worker.png": "5dbf8a85643a300d45fc11749d5892a43b3f592845897b0e22e970eaea218082",
+    "iron_crown.png": "a880318ad1f8d6852895766c652058dd8075b0a48e3dc7b5cf5e35eaeec6b1bd",
+    "iron_deposit.png": "7afdefbac93ed85f45b4a2379d9b2500ddd8f8d5272c5c5cd4e103b8fb9532ab",
+    "ironhide_ogre.png": "258a58dc5bbc06a7757f211d4100b9ea9b95f99eed9643d6c9c41df1cbd09195",
+    "orc_archer.png": "e511180c88164a4a5ef28b0ff9848448b38bc78f72bc81facb82e84aeb6d288e",
+    "orc_warrior.png": "bb4616936e02be665db16d0fcc1b8b2223bfd4c19d8ba29dc6af1a6b9562374d",
+    "prisoner_cage.png": "a5f3714f5a17af3a19c6b29f9bd0803764c99e055218ba8eda7f8286750d53dd",
+    "rocks_large.png": "fcfbe0802f429349d5fc58f52df8c0c38666c8ea974dd0b85dc9768306a517bc",
+    "rocks_small.png": "144aedfcb01049333ffcebf84fb8491f9da825a811e8e92854a430d1833b0194",
+    "ruined_foundry.png": "88264bb84049f6c7db768035a4ef50173b7bb8004301a9b54a3aa8cffbfe8945",
+    "steam_vent.png": "ad7c289d8ae509a8e5688fa3133dfa5c3ecd04d5dc642539653c33efab55c231",
+    "war_foundry.png": "199e974774dba8c56d4b32da0f1cdee3c36f02380c4dcaf8ebf5f98809486e1e",
+    "watchtower.png": "9cc44ffa874a5605ab6fd2ba3a8fc8a516b1085dcb0aa2a6092cb87c9c93b9b3"
+  },
+  "media": {
+    "ironfang-gameplay-compact.gif": {
+      "bytes": 2703332,
+      "sha256": "ccd1ac3e9742c9a0ce07daca711f64d035d70be0b9ef8505b170f382b688121b",
+      "width": 640,
+      "height": 360,
+      "frames": 253,
+      "duration_seconds": 25.3
+    },
+    "ironfang-gameplay-master.mp4": {
+      "bytes": 2874980,
+      "sha256": "38ed70cd04e079fcd85506389f2eb123a9dcc416ea5c4755201f3c0c44b9de4d"
+    },
+    "ironfang-gameplay-poster.jpg": {
+      "bytes": 71811,
+      "sha256": "f76b786c41586afe4db66031f58d8728fbbe404884dfe827bf90da421107695c"
+    },
+    "ironfang-gameplay.gif": {
+      "bytes": 6814421,
+      "sha256": "7a273c03480723151b10d0cccb5f59fe1b0b84d193ad733d78a867f28c85d1a1",
+      "width": 960,
+      "height": 540,
+      "frames": 304,
+      "duration_seconds": 25.33
+    },
+    "ironfang-gameplay.mp4": {
+      "bytes": 1934914,
+      "sha256": "7433f59e5d559ad93fd42e3ad62d88be26c1cd5964f7ae6a1e9e38ccc7199c6e"
+    }
+  },
+  "exported_at_utc": "2026-11-09T23:29:33.151219+00:00"
+}
