@@ -36,7 +36,7 @@
   <div class="bar"><div id="bar"></div></div>
   <div class="status" id="status">Preparing…</div>
   <div class="hint">Built with Clayground · Assets created and processed with QtMeshEditor<br>
-    The first visit downloads the engine (about 38 MB) and the models; later visits load from cache.</div>
+    The first visit downloads the engine (about 39 MB) and the models; later visits load from cache.</div>
 </div>
 <div id="screen"></div>
 <script src="qtloader.js"></script>
@@ -47,7 +47,7 @@
   const screen = document.getElementById('screen');
   const bar = document.getElementById('bar');
   const status = document.getElementById('status');
-  const WASM_BYTES = 40117588;           // uncompressed size, written at build time
+  const WASM_BYTES = 40815376;           // uncompressed size, written at build time
   const HAS_MANIFEST = true;
   const params = new URLSearchParams(location.search);
   const qtmeshLang = params.get('qtmesh_lang') || '';
@@ -74,28 +74,25 @@
     return WebAssembly.compile(bytes);
   }
 
-  // Phase 2 - asset preload progress (Emscripten run dependencies, one per preloaded file)
-  let depsTotal = 0;
-  const monitorRunDependencies = (left) => {
-    depsTotal = Math.max(depsTotal, left);
-    if (depsTotal > 0) setProgress(0.72 + 0.28 * (1 - left / depsTotal), `Loading models  ${depsTotal - left} / ${depsTotal}`);
-  };
-
   try {
-    const modulePromise = fetchWasmWithProgress('ironfang.wasm');
+    const { fetchAssets, installAssets } = await import('./asset-preloader.mjs');
+    const module = await fetchWasmWithProgress('ironfang.wasm');
+    const assets = HAS_MANIFEST ? await fetchAssets('ironfang-assets.json', {
+      onProgress: (done, total) => setProgress(0.72 + 0.25 * (total ? done / total : 1), `Loading models  ${done} / ${total}`)
+    }) : [];
+    setProgress(0.97, 'Starting engine…');
     const args = (params.get('args') || '').split(' ').filter(Boolean);
     if (qtmeshLang && !args.some(a => a.indexOf('--lang=') === 0)) args.push('--lang=' + qtmeshLang);
     const instance = await qtLoad({
       arguments: args,
       noImageDecoding: true,      // preloaded PNGs/WAVs are raw bytes for Qt, not browser images
       noAudioDecoding: true,
-      monitorRunDependencies,
+      preRun: [(instance) => installAssets(instance.FS, assets)],
       qt: {
-        environment: qtmeshLang ? { QTMESH_LANG: qtmeshLang } : {},
         entryFunction: window.ironfang_entry,
         containerElements: [screen],
-        module: modulePromise,
-        preload: HAS_MANIFEST ? ['ironfang-assets.json'] : [],
+        module: Promise.resolve(module),
+        preload: [], // Assets are installed by the bounded preRun loader above.
         onLoaded: () => {
           setProgress(1, 'Starting…');
           screen.style.display = 'block';

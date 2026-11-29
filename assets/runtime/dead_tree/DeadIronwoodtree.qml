@@ -10,45 +10,45 @@ Node {
 
     // Resources
     Texture {
-        id: qtmesh_gen3d_1_1788608453576_diffuse_png_texture
-        objectName: "qtmesh_gen3d_1_1788608453576_diffuse.jpg"
+        id: qtmesh_gen3d_1_1794099313685_diffuse_png_texture
+        objectName: "qtmesh_gen3d_1_1794099313685_diffuse.jpg"
         generateMipmaps: true
         mipFilter: Texture.Linear
-        source: "maps/qtmesh_gen3d_1_1788608453576_diffuse.jpg"
+        source: "maps/qtmesh_gen3d_1_1794099313685_diffuse.jpg"
     }
     Texture {
-        id: qtmesh_gen3d_1_1788608453576_roughness_png_texture
-        objectName: "qtmesh_gen3d_1_1788608453576_roughness.jpg"
+        id: qtmesh_gen3d_1_1794099313685_roughness_png_texture
+        objectName: "qtmesh_gen3d_1_1794099313685_roughness.jpg"
         generateMipmaps: true
         mipFilter: Texture.Linear
-        source: "maps/qtmesh_gen3d_1_1788608453576_roughness.jpg"
+        source: "maps/qtmesh_gen3d_1_1794099313685_roughness.jpg"
     }
     Texture {
-        id: qtmesh_gen3d_1_1788608453576_normal_png_texture
-        objectName: "qtmesh_gen3d_1_1788608453576_normal.jpg"
+        id: qtmesh_gen3d_1_1794099313685_normal_png_texture
+        objectName: "qtmesh_gen3d_1_1794099313685_normal.jpg"
         generateMipmaps: true
         mipFilter: Texture.Linear
-        source: "maps/qtmesh_gen3d_1_1788608453576_normal.jpg"
+        source: "maps/qtmesh_gen3d_1_1794099313685_normal.jpg"
     }
     PrincipledMaterial {
-        id: qtmesh_gen3d_1_1788608453576_mesh_mat_material
-        objectName: "qtmesh_gen3d_1_1788608453576_mesh_mat"
-        baseColorMap: qtmesh_gen3d_1_1788608453576_diffuse_png_texture
-        metalnessMap: qtmesh_gen3d_1_1788608453576_roughness_png_texture
-        roughnessMap: qtmesh_gen3d_1_1788608453576_roughness_png_texture
+        id: qtmesh_gen3d_1_1794099313685_mesh_mat_material
+        objectName: "qtmesh_gen3d_1_1794099313685_mesh_mat"
+        baseColorMap: qtmesh_gen3d_1_1794099313685_diffuse_png_texture
+        metalnessMap: qtmesh_gen3d_1_1794099313685_roughness_png_texture
+        roughnessMap: qtmesh_gen3d_1_1794099313685_roughness_png_texture
         roughness: 1
-        normalMap: qtmesh_gen3d_1_1788608453576_normal_png_texture
+        normalMap: qtmesh_gen3d_1_1794099313685_normal_png_texture
         alphaMode: PrincipledMaterial.Opaque
     }
 
     // Nodes:
     Model {
-        id: dead_Ironwood_tree
-        objectName: "Dead Ironwood tree"
+        id: qtmesh_gen3d_1_1794099313685
+        objectName: "qtmesh_gen3d_1_1794099313685"
         source: "meshes/meshes_0__mesh.mesh"
         pickable: true
         materials: [
-            qtmesh_gen3d_1_1788608453576_mesh_mat_material
+            qtmesh_gen3d_1_1794099313685_mesh_mat_material
         ]
     }
 
