@@ -1,5 +1,5 @@
 {
-  "captured_at_utc": "2026-11-09T23:27:34.763871+00:00",
+  "captured_at_utc": "2026-12-01T22:38:29.900534+00:00",
   "mission": "m5_hammerfall",
   "raw_frames": 600,
   "raw_dimensions": [
@@ -9,40 +9,36 @@
   "segments_seconds": [
     [
       0,
-      4
+      4.3
     ],
     [
-      5.2,
-      10
+      5.25,
+      12.1
     ],
     [
-      11,
-      15
+      25.5,
+      30.1
     ],
     [
-      25.6,
-      29.3
-    ],
-    [
-      32,
-      40.8
+      31.1,
+      41.8
     ]
   ],
   "runtime_units": {
     "goblin": {
-      "sha256": "f747d23fd14d077cc634a03021a36b5cc4c27d0568911602b046e436d22ee8f2",
+      "sha256": "97d395c39700a3755adc015fd3490943c9c9fb5d57967e05907848238ec5c739",
       "files": 131
     },
     "orc": {
-      "sha256": "62cca3eea20f5af6f1096783b59b395b40806031a5b5d2313a918ac31d7b6b66",
-      "files": 194
+      "sha256": "d79527d75c53a9f6a2901a4fced51512bd8e9ce6b4252f16c8abf53cf7b5b62a",
+      "files": 115
     },
     "orc_archer": {
-      "sha256": "9f8d93da0dc8b406d88fc3488fbbbf542cfc7c36d896394913487c305919abef",
-      "files": 208
+      "sha256": "a54fc8b3c7925f1a296fcdc09690d207a09baa1b8dd74fd1ec595de73f032354",
+      "files": 115
     },
     "ogre": {
-      "sha256": "9d1ffb46bc3ab7396f40b137420fb88df1f7d0d45bd816dd35aa55391c079de1",
+      "sha256": "78a8fc0224194571fb30493b667a6bec96fcda17eb51df286757de5f555429fe",
       "files": 110
     }
   },
@@ -69,33 +65,50 @@
   },
   "media": {
     "ironfang-gameplay-compact.gif": {
-      "bytes": 2703332,
-      "sha256": "ccd1ac3e9742c9a0ce07daca711f64d035d70be0b9ef8505b170f382b688121b",
+      "bytes": 2992502,
+      "sha256": "3f1fa0605ad11ca467da0c3e4682e8575659d0b0c595e007eb27599ce23fd957",
       "width": 640,
       "height": 360,
-      "frames": 253,
-      "duration_seconds": 25.3
+      "frames": 265,
+      "duration_seconds": 26.5
     },
     "ironfang-gameplay-master.mp4": {
-      "bytes": 2874980,
-      "sha256": "38ed70cd04e079fcd85506389f2eb123a9dcc416ea5c4755201f3c0c44b9de4d"
+      "bytes": 2765229,
+      "sha256": "a14c1e49cee78342f835b855221e6022b51709d735045cead83f5f523909e25e",
+      "width": 1280,
+      "height": 720,
+      "frames": 628,
+      "duration_seconds": 41.867
     },
     "ironfang-gameplay-poster.jpg": {
-      "bytes": 71811,
-      "sha256": "f76b786c41586afe4db66031f58d8728fbbe404884dfe827bf90da421107695c"
+      "bytes": 68979,
+      "sha256": "86078de766d294e779eaddc31b93d327e9de5e797a59d1a2a8104b13c53d6038",
+      "width": 1280,
+      "height": 720,
+      "duration_seconds": 0.04
     },
     "ironfang-gameplay.gif": {
-      "bytes": 6814421,
-      "sha256": "7a273c03480723151b10d0cccb5f59fe1b0b84d193ad733d78a867f28c85d1a1",
+      "bytes": 7374716,
+      "sha256": "d27db794ead29d8838971a2096438d179e7e03a52b038dc7c85fa52474872618",
       "width": 960,
       "height": 540,
-      "frames": 304,
-      "duration_seconds": 25.33
+      "frames": 318,
+      "duration_seconds": 26.5
     },
     "ironfang-gameplay.mp4": {
-      "bytes": 1934914,
-      "sha256": "7433f59e5d559ad93fd42e3ad62d88be26c1cd5964f7ae6a1e9e38ccc7199c6e"
+      "bytes": 1906964,
+      "sha256": "45d745d2ebff92aeeea88d216bb7f1f71de7a07a571b1b6be9a953f023432820",
+      "width": 1280,
+      "height": 720,
+      "frames": 397,
+      "duration_seconds": 26.467
     }
   },
-  "exported_at_utc": "2026-11-09T23:29:33.151219+00:00"
+  "exported_at_utc": "2026-12-01T22:40:01.163069+00:00",
+  "runtime_unit_hash_format": "SHA-256 over sorted lines of file SHA-256, two spaces, path relative to the unit directory, newline",
+  "terrain_sources": {
+    "app/GameWorld.qml": "f9ef0eebe7fd6303ec28cb0fc2648fcb66eb06630ba4ecdae6fbf81dd0867a9a",
+    "app/scripts/Environment.js": "ab5a4431410ab3e0f8ac6041c07654f6ea581e15ed99c0a6c2e6e9e1ecbafc22",
+    "assets/runtime/environment/m5_hammerfall.jpg": "fe0371fd4f50ba1132af9cdbfd485da33e74066a761b0e21de9cd9bdb28a1590"
+  }
 }

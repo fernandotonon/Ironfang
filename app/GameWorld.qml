@@ -39,17 +39,21 @@ View3D {
     }
     DirectionalLight { eulerRotation.x: -25; eulerRotation.y: 145; brightness: 0.4; color: "#c9d6ff" }
 
-    // ground
+    // Extend the terrain beyond the playable rectangle so gaps in the rocks show slopes.
     Model {
-        source: "#Rectangle"
-        eulerRotation.x: -90
-        position: Qt.vector3d(view3d.mapSizeX / 2, 0, view3d.mapSizeZ / 2)
-        scale: Qt.vector3d(view3d.mapSizeX / 100, view3d.mapSizeZ / 100, 1)
+        geometry: ProceduralMesh {
+            readonly property var terrain: Environment.terrainMesh(view3d.mapSizeX, view3d.mapSizeZ)
+            positions: terrain.positions
+            normals: terrain.normals
+            uv0s: terrain.uvs
+            indexes: terrain.indices
+        }
         materials: PrincipledMaterial {
             baseColor: "#c6bba6"; roughness: 0.98; metalness: 0
             baseColorMap: Texture {
                 source: view3d.assetBase ? view3d.assetBase + view3d.terrainPath : Qt.resolvedUrl(view3d.terrainPath)
-                scaleU: 1; scaleV: 1
+                tilingModeHorizontal: Texture.MirroredRepeat
+                tilingModeVertical: Texture.MirroredRepeat
             }
         }
         pickable: false
@@ -96,13 +100,16 @@ View3D {
         Node {
             required property int index
             readonly property int side: Math.floor(index / 6)
-            readonly property real along: (index % 6 + 0.5) / 6
-            position: Qt.vector3d(side < 2 ? (side === 0 ? -4 : view3d.mapSizeX + 4) : along * view3d.mapSizeX,
-                                 1.36, side >= 2 ? (side === 2 ? -4 : view3d.mapSizeZ + 4) : along * view3d.mapSizeZ)
+            readonly property real along: (index % 6 + 0.5 + 0.22 * Math.sin(index * 2.4)) / 6
+            readonly property real offset: 5 + 1.8 * Math.cos(index * 2.1)
+            readonly property real rockX: side < 2 ? (side === 0 ? -offset : view3d.mapSizeX + offset) : along * view3d.mapSizeX
+            readonly property real rockZ: side >= 2 ? (side === 2 ? -offset : view3d.mapSizeZ + offset) : along * view3d.mapSizeZ
+            readonly property real rockSize: 0.75 + 0.32 * (0.5 + 0.5 * Math.sin(index * 4.1))
+            position: Qt.vector3d(rockX, Environment.terrainHeight(rockX, rockZ, view3d.mapSizeX, view3d.mapSizeZ) + 1.1 * rockSize, rockZ)
             eulerRotation.y: index * 47
             Loader3D {
                 source: view3d.assetBase ? view3d.assetBase + "assets/runtime/large_rocks/LargeRocks.qml" : Qt.resolvedUrl("assets/runtime/large_rocks/LargeRocks.qml")
-                scale: Qt.vector3d(12, 7, 12)
+                scale: Qt.vector3d(12 * rockSize, 7 * rockSize, 12 * rockSize)
             }
         }
     }
