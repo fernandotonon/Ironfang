@@ -16,11 +16,12 @@ fi
 
 write_bonemap() {
   local name="$1" out="assets/regen/$name/body.bonemap"
-  python3 - "$name" "$out" <<'PY'
-import json, subprocess, sys
+  Q="$Q" python3 - "$name" "$out" <<'PY'
+import json, os, subprocess, sys
 name, out = sys.argv[1], sys.argv[2]
+qtmesh = os.environ.get("Q", os.environ.get("QTMESH", "qtmesh"))
 def bones(path):
-    d = json.loads(subprocess.check_output(["qtmesh", "info", path, "--json"], text=True))
+    d = json.loads(subprocess.check_output([qtmesh, "info", path, "--json"], text=True))
     return set((d.get("skeleton") or {}).get("bones") or [])
 old = bones(f"assets/rigged/{name}/{name}_rigged.glb")
 new = bones(f"assets/regen/{name}/2_rig.glb")

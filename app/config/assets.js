@@ -16,7 +16,7 @@ var units = {
     },
     orc_warrior: {
         displayName: "Orc Warrior", model: "assets/runtime/orc/Orc.qml", status: "qtmesheditor",
-        scale: 1.8, footOffset: 0.50, yawOffset: 0, portrait: "#5b7a3a",
+        scale: 1.8, footOffset: 0.51, yawOffset: 0, portrait: "#5b7a3a",
         clips: { idle: "Idle", walk: "Walk", attack: "Attack", hit: "Hit", death: "Death" }
     },
     orc_archer: {
@@ -36,22 +36,22 @@ var units = {
 }
 
 var buildings = {
-    clan_fortress:  { displayName: "Clan Fortress",  model: "assets/runtime/clan_fortress/ClanFortress.qml", status: "qtmesheditor", scale: 10,  footOffset: 0.29, yawOffset: 180, portrait: "#8a5a3a" },
+    clan_fortress:  { displayName: "Clan Fortress",  model: "assets/runtime/clan_fortress/ClanFortress.qml", status: "qtmesheditor", scale: 10,  footOffset: 0.30, yawOffset: 180, portrait: "#8a5a3a" },
     war_foundry:    { displayName: "War Foundry",    model: "assets/runtime/war_foundry/WarFoundry.qml",     status: "qtmesheditor", scale: 8,   footOffset: 0.36, yawOffset: 270, portrait: "#7a4a3a",
                       ruinedModel: "assets/runtime/ruined_foundry/RuinedFoundry.qml", ruinedScale: 8, ruinedFootOffset: 0.32, ruinedYawOffset: 270 },
-    enemy_fortress: { displayName: "Bloodmaw Fortress", model: "assets/runtime/bloodmaw_fortress/BloodmawFortress.qml", status: "qtmesheditor", scale: 10, footOffset: 0.32, yawOffset: 0, portrait: "#8a3a3a" },
-    iron_deposit:   { displayName: "Iron Deposit",   model: "assets/runtime/iron_deposit/IronDeposit.qml",   status: "qtmesheditor", scale: 4,   footOffset: 0.29, yawOffset: 180, portrait: "#6a6a70" },
-    rocks_large:    { displayName: "Rocks",          model: "assets/runtime/large_rocks/LargeRocks.qml",     status: "qtmesheditor", scale: 5,   footOffset: 0.48, yawOffset: 180, portrait: "#606064" },
+    enemy_fortress: { displayName: "Bloodmaw Fortress", model: "assets/runtime/bloodmaw_fortress/BloodmawFortress.qml", status: "qtmesheditor", scale: 10, footOffset: 0.33, yawOffset: 0, portrait: "#8a3a3a" },
+    iron_deposit:   { displayName: "Iron Deposit",   model: "assets/runtime/iron_deposit/IronDeposit.qml",   status: "qtmesheditor", scale: 4,   footOffset: 0.26, yawOffset: 180, portrait: "#6a6a70" },
+    rocks_large:    { displayName: "Rocks",          model: "assets/runtime/large_rocks/LargeRocks.qml",     status: "qtmesheditor", scale: 5,   footOffset: 0.46, yawOffset: 180, portrait: "#606064" },
     rocks_small:    { displayName: "Rocks",          model: "assets/runtime/small_rocks/SmallRocks.qml",     status: "qtmesheditor", scale: 3,   footOffset: 0.26, yawOffset: 180, portrait: "#606064" },
     dead_tree:      { displayName: "Dead Ironwood",  model: "assets/runtime/dead_tree/DeadIronwoodtree.qml", status: "qtmesheditor", scale: 6,   footOffset: 0.51, yawOffset: 180, portrait: "#4a3a30" },
     // Bloodmaw set (generated 2026-09-07 from the new concept images)
-    enemy_outpost:  { displayName: "Bloodmaw Outpost", model: "assets/runtime/bloodmaw_outpost/BloodmawOutpost.qml", status: "qtmesheditor", scale: 6, footOffset: 0.49, yawOffset: 0, portrait: "#8a3a3a" },
+    enemy_outpost:  { displayName: "Bloodmaw Outpost", model: "assets/runtime/bloodmaw_outpost/BloodmawOutpost.qml", status: "qtmesheditor", scale: 6, footOffset: 0.51, yawOffset: 0, portrait: "#8a3a3a" },
     watchtower:     { displayName: "Watchtower",       model: "assets/runtime/watchtower/Watchtower.qml",            status: "qtmesheditor", scale: 7, footOffset: 0.51, yawOffset: 180, portrait: "#7a4a3a" },
-    gate:           { displayName: "Bloodmaw Gate",    model: "assets/runtime/gate/BloodmawGate.qml",                status: "qtmesheditor", scale: 8, footOffset: 0.26, yawOffset: 180, portrait: "#6a4a3a" },
+    gate:           { displayName: "Bloodmaw Gate",    model: "assets/runtime/gate/BloodmawGate.qml",                status: "qtmesheditor", scale: 8, footOffset: 0.25, yawOffset: 180, portrait: "#6a4a3a" },
     prisoner_cage:  { displayName: "Prisoner Cage",    model: "assets/runtime/prisoner_cage/PrisonerCage.qml",       status: "qtmesheditor", scale: 3, footOffset: 0.45, yawOffset: 180, portrait: "#5a4a3a" },
-    steam_vent:     { displayName: "Steam Vent",       model: "assets/runtime/steam_vent/SteamVent.qml",             status: "qtmesheditor", scale: 4, footOffset: 0.19, yawOffset: 180, portrait: "#6a5a4a" },
+    steam_vent:     { displayName: "Steam Vent",       model: "assets/runtime/steam_vent/SteamVent.qml",             status: "qtmesheditor", scale: 4, footOffset: 0.20, yawOffset: 180, portrait: "#6a5a4a" },
     ruined_foundry: { displayName: "Ruined Foundry",   model: "assets/runtime/ruined_foundry/RuinedFoundry.qml",     status: "qtmesheditor", scale: 8, footOffset: 0.32, yawOffset: 270, portrait: "#5a4a40" },
-    iron_crown:     { displayName: "Iron Crown",       model: "assets/runtime/iron_crown/IronCrown.qml",             status: "qtmesheditor", scale: 2, footOffset: 0.27, yawOffset: 180, portrait: "#8a7a5a" },
+    iron_crown:     { displayName: "Iron Crown",       model: "assets/runtime/iron_crown/IronCrown.qml",             status: "qtmesheditor", scale: 2, footOffset: 0.32, yawOffset: 180, portrait: "#8a7a5a" },
     broken_cart:    { displayName: "Broken Cart",    model: "assets/runtime/broken_cart/BrokenCart.qml",     status: "qtmesheditor", scale: 4,   footOffset: 0.22, yawOffset: 180, portrait: "#5a4a3a" }
 }
 
