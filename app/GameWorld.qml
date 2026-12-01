@@ -28,6 +28,19 @@ View3D {
         backgroundMode: SceneEnvironment.Color
         antialiasingMode: SceneEnvironment.MSAA
         antialiasingQuality: SceneEnvironment.Medium
+        // Broad sky light and ground bounce illuminate shaded surfaces and metal reflections.
+        lightProbe: Texture {
+            textureData: ProceduralSkyTextureData {
+                textureQuality: ProceduralSkyTextureData.SkyTextureQualityLow
+                skyTopColor: "#dbe6f2"
+                skyHorizonColor: "#e2ded7"
+                skyEnergy: 0.65
+                groundHorizonColor: "#e2ded7"
+                groundBottomColor: "#a0978b"
+                groundEnergy: 0.4
+                sunEnergy: 0
+            }
+        }
     }
 
     RtsCamera { id: rig; keyPanSpeed: 0.9 * view3d.cameraSpeed; mapSizeX: view3d.mapSizeX; mapSizeZ: view3d.mapSizeZ }
@@ -35,9 +48,9 @@ View3D {
     DirectionalLight {
         eulerRotation.x: -58; eulerRotation.y: -32
         brightness: 1.25; color: "#ffe1ac"
-        ambientColor: "#514a40"
+        ambientColor: "#938b80"
     }
-    DirectionalLight { eulerRotation.x: -25; eulerRotation.y: 145; brightness: 0.4; color: "#c9d6ff" }
+    DirectionalLight { eulerRotation.x: -25; eulerRotation.y: 145; brightness: 0.55; color: "#c9d6ff" }
 
     // Extend the terrain beyond the playable rectangle so gaps in the rocks show slopes.
     Model {
