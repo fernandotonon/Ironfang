@@ -17,7 +17,9 @@ Item {
     property string screen: "menu"
     property string upgradesReturn: "campaign"
     function openUpgrades() { upgradesReturn = screen; screen = "upgrades" }
-    function clanIcon(id) { return Qt.resolvedUrl("icons/clan/" + id + ".png") }
+    function clanIcon(id, locked) {
+        return Qt.resolvedUrl("icons/clan/" + id + (locked ? "-locked" : "") + ".png")
+    }
     function clanEffect(id) {
         const c = Balance.clan
         const percent = fraction => Math.round(fraction * 100)
@@ -269,13 +271,24 @@ Item {
     component UpgradeNode: Rectangle {
         id: node
         required property string upgrade
-        readonly property string status: tree.status(upgrade)
+        readonly property string availability: tree.availability(upgrade)
+        readonly property var theme: tree.themes[availability]
+        readonly property bool highlighted: activeFocus || tree.selected === upgrade || nodeMouse.containsMouse
         width: (parent.width - 8) / 2
         height: Math.max(64, nodeText.implicitHeight + 14)
         radius: 5
-        color: tree.selected === upgrade ? "#4a3620" : "#242329"
-        border.color: activeFocus || tree.selected === upgrade ? fe.gold : fe.edge
-        border.width: activeFocus || tree.selected === upgrade ? 2 : 1
+        gradient: Gradient {
+            GradientStop { position: 0; color: node.theme.top }
+            GradientStop { position: 1; color: node.theme.bottom }
+        }
+        border.color: node.theme.edge
+        border.width: availability === "owned" ? 2 : 1
+        Rectangle {
+            anchors.fill: parent; anchors.margins: 3
+            visible: node.highlighted
+            radius: 3; color: "transparent"; border.color: node.theme.text
+            opacity: node.activeFocus || tree.selected === node.upgrade ? 0.9 : 0.45
+        }
         activeFocusOnTab: true
         function select() { tree.selected = upgrade; forceActiveFocus() }
         onActiveFocusChanged: if (activeFocus) {
@@ -286,20 +299,24 @@ Item {
         }
         Keys.onSpacePressed: select()
         Keys.onReturnPressed: select()
-        MouseArea { anchors.fill: parent; onClicked: node.select() }
+        MouseArea { id: nodeMouse; anchors.fill: parent; hoverEnabled: true; onClicked: node.select() }
         Row {
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 6 }
             spacing: 5
             Image {
-                source: fe.clanIcon(node.upgrade); width: 42; height: 42
+                source: fe.clanIcon(node.upgrade, node.availability === "locked"); width: 42; height: 42
+                opacity: node.availability === "locked" ? 0.68 : node.availability === "missing" ? 0.86 : 1
                 anchors.verticalCenter: parent.verticalCenter
             }
             Column {
                 id: nodeText
                 width: parent.width - 47
                 anchors.verticalCenter: parent.verticalCenter
-                Body { width: parent.width; text: Loc.tr("clan." + node.upgrade) }
-                Small { width: parent.width; text: node.status }
+                Body {
+                    width: parent.width; text: Loc.tr("clan." + node.upgrade)
+                    color: node.theme.text; font.bold: node.availability === "owned"
+                }
+                Small { width: parent.width; text: tree.status(node.upgrade); color: node.theme.caption }
             }
         }
     }
@@ -314,10 +331,24 @@ Item {
         readonly property int xp: (void fe.progressRev, fe.progress ? Clan.available(fe.progress.campaign) : 0)
         readonly property var required: Clan.prerequisites(selected) || []
         readonly property bool canBuy: !owned.includes(selected) && Clan.unlocked(owned, selected) && xp >= Balance.clan.cost
+        readonly property var themes: ({
+            locked:     {top: "#2c2e31", bottom: "#1e2022", edge: "#606369", text: "#d1d3d6", caption: "#b2b5ba"},
+            missing:    {top: "#302b27", bottom: "#24201d", edge: "#917454", text: "#e7d5bb", caption: "#dfba86"},
+            affordable: {top: "#3a452d", bottom: "#222d21", edge: "#91ab62", text: "#f0f7db", caption: "#c6df9c"},
+            owned:      {top: "#745220", bottom: "#432a14", edge: "#f8cc69", text: "#fff4d5", caption: "#ffdb84"}
+        })
+        function availability(id) {
+            if (owned.includes(id)) return "owned"
+            if (!Clan.unlocked(owned, id)) return "locked"
+            return xp >= Balance.clan.cost ? "affordable" : "missing"
+        }
         function status(id) {
-            if (owned.includes(id)) return Loc.tr("clan.owned")
-            if (!Clan.unlocked(owned, id)) return Loc.tr("clan.locked")
-            return xp >= Balance.clan.cost ? Loc.tr("clan.affordable") : Loc.tr("clan.missing", {xp: Balance.clan.cost - xp})
+            switch (availability(id)) {
+            case "locked": return Loc.tr("clan.locked")
+            case "owned": return Loc.tr("clan.owned")
+            case "affordable": return Loc.tr("clan.affordable")
+            default: return Loc.tr("clan.missing", {xp: Balance.clan.cost - xp})
+            }
         }
         onVisibleChanged: if (!visible) confirm = false
         Column {
