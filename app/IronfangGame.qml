@@ -281,6 +281,7 @@ Item {
         for (const data of saved.units) {
             const u = spawnUnit(data.typeId, data.team, data.x, data.z, data)
             Checkpoint.applyFields(u, data, Checkpoint.UNIT_FIELDS)
+            unstickUnit(u)
             entities[data.entityId] = u
             u.play(u.path.length ? "Walk" : "Idle")
         }
@@ -472,12 +473,36 @@ Item {
         Projectile { assetBase: game.assetBase; typeDef: Assets.projectiles.arrow }
     }
 
+    // Rescue cages intentionally hold units on blocked cells; everything else snaps free.
+    function isCagedSpawn(x, z) {
+        for (const b of buildings) {
+            if (!b.alive || !b.stats || !b.stats.rescue) continue
+            if (Math.abs(x - b.x) <= b.footW / 2 && Math.abs(z - b.z) <= b.footD / 2) return true
+        }
+        return false
+    }
+    function navSpawnPoint(x, z, allowBlocked) {
+        if (allowBlocked || !Nav.isBlocked(x, z)) return { x: x, z: z }
+        const g = Nav.toGrid(x, z)
+        const n = Nav.nearestWalkable(g.gx, g.gz, 12)
+        if (!n) return { x: x, z: z }
+        return Nav.toWorld(n.gx, n.gz)
+    }
+    function unstickUnit(u) {
+        if (!u || !u.alive || !Nav.isBlocked(u.x, u.z) || isCagedSpawn(u.x, u.z)) return
+        const p = navSpawnPoint(u.x, u.z, false)
+        u.x = p.x; u.z = p.z
+        if (u.guardOrigin) u.guardOrigin = { x: p.x, z: p.z }
+    }
+
     function spawnUnit(typeId, team, x, z, def) {
         const stats = Object.assign({}, unitStatsFor(typeId, team))
         if (team === "player" && typeId === "goblin_worker" && clanBuild.includes("deep_pockets"))
             stats.carry = Clan.carry(stats.carry)
         stats.hp *= def && def.hpMultiplier ? def.hpMultiplier : 1
         stats.damage *= def && def.damageMultiplier ? def.damageMultiplier : 1
+        const allowBlocked = !!(def && def.allowBlocked) || isCagedSpawn(x, z)
+        const at = navSpawnPoint(x, z, allowBlocked)
         const u = unitComp.createObject(world.unitRoot, {
             entityId: nextEntityId++, typeId: typeId, team: team, tag: (def && def.tag) || "",
             typeDef: Assets.unit(typeId), stats: stats,
@@ -485,9 +510,9 @@ Item {
             staggerImmune: !!(def && (def.staggerImmune || (def.tag && team === "enemy"))),
             nameKey: def && def.nameKey ? def.nameKey : (def && def.tag === "rukhar" ? "speaker.rukhar" : ""),
             visualScale: def && def.visualScale ? def.visualScale : 1,
-            x: x, z: z, heading: team === "enemy" ? 200 : 20
+            x: at.x, z: at.z, heading: team === "enemy" ? 200 : 20
         })
-        if (team === "enemy") { u.guardOrigin = {x: x, z: z}; u.patrolIndex = u.entityId % 4; u.patrolTimer = 1 + u.entityId % 4 }
+        if (team === "enemy") { u.guardOrigin = {x: at.x, z: at.z}; u.patrolIndex = u.entityId % 4; u.patrolTimer = 1 + u.entityId % 4 }
         u.moveRequested.connect(onMoveRequested)
         const list = units.slice(); list.push(u); units = list
         return u
@@ -627,6 +652,15 @@ Item {
         if (list.length === 1 && triggers) gameEvent("entitySelected", { tag: list[0].tag, entityType: list[0].typeId, team: list[0].team })
     }
 
+    function selectAllOfType(typeId, team, additive) {
+        const same = units.filter(u => u.alive && u.team === team && u.typeId === typeId)
+        if (!same.length) return
+        if (!additive) { setSelection(same); return }
+        const list = selection.filter(e => e.isUnit).slice()
+        for (const u of same) if (list.indexOf(u) < 0) list.push(u)
+        setSelection(list)
+    }
+
     function selectAt(sx, sy, additive) {
         const e = entityAtScreen(sx, sy)
         if (!additive) { setSelection(e ? [e] : []); return }
@@ -635,6 +669,16 @@ Item {
         const list = selection.slice()
         if (idx >= 0) list.splice(idx, 1); else if (!e.isBuilding) list.push(e)
         setSelection(list)
+    }
+
+    // Double-click / double-tap a friendly unit: select every living unit of that type.
+    function selectTypeAt(sx, sy, additive) {
+        const e = entityAtScreen(sx, sy)
+        if (e && e.isUnit && e.team === "player" && e.alive) {
+            selectAllOfType(e.typeId, "player", additive)
+            return true
+        }
+        return false
     }
 
     function selectInRect(x0, y0, x1, y1, additive) {
@@ -665,9 +709,22 @@ Item {
     // taps become "smart taps", the HUD grows touch buttons. Mouse users are unaffected.
     property bool touchMode: Qt.platform.os === "android" || Qt.platform.os === "ios"
 
+    // Double-tap tracking for touch: second tap on the same friendly unit selects its type.
+    property real _tapMs: 0
+    property var _tapEntity: null
+
     // A single tap on the world: select own things, otherwise do the obvious order.
     function smartTap(sx, sy) {
         const tapped = entityAtScreen(sx, sy)
+        const now = Date.now()
+        if (tapped && tapped.isUnit && tapped.team === "player" && tapped.alive
+                && _tapEntity === tapped && (now - _tapMs) < 400) {
+            _tapMs = 0; _tapEntity = null
+            selectAllOfType(tapped.typeId, "player", false)
+            return
+        }
+        _tapMs = now
+        _tapEntity = tapped
         const info = {
             units: selectedPlayerUnits.length,
             producer: selectedProducer,
@@ -1371,6 +1428,8 @@ Item {
         property real rmbX: 0
         property real rmbY: 0
         property bool touchPress: false
+        // onDoubleClicked fires on the 2nd press; the following release must not call selectAt.
+        property bool skipSelectRelease: false
         onPressed: (m) => {
             game.forceActiveFocus()
             touchPress = m.source === Qt.MouseEventSynthesizedByQt || m.source === Qt.MouseEventSynthesizedBySystem
@@ -1397,7 +1456,7 @@ Item {
                 selBox.set(x0, y0, m.x, m.y); selBox.visible = false
             }
         }
-        onCanceled: { boxing = false; selBox.visible = false; nav.cancel() }
+        onCanceled: { boxing = false; selBox.visible = false; skipSelectRelease = false; nav.cancel() }
         onPositionChanged: (m) => {
             if (game.bannerPlacing) { game.bannerPreview = nav.groundAt(m.x, m.y); return }
             if (nav.move(m.x, m.y)) return
@@ -1411,6 +1470,12 @@ Item {
         onReleased: (m) => {
             if (game.bannerPlacing && m.button === Qt.LeftButton) { game.placeBanner(nav.groundAt(m.x, m.y)); return }
             nav.end()
+            if (skipSelectRelease && m.button === Qt.LeftButton) {
+                skipSelectRelease = false
+                boxing = false
+                selBox.visible = false
+                return
+            }
             if (!boxing) return
             boxing = false
             const additive = (m.modifiers & Qt.ShiftModifier) !== 0
@@ -1418,6 +1483,18 @@ Item {
             else if (touchPress) game.smartTap(m.x, m.y)
             else game.selectAt(m.x, m.y, additive)
             selBox.visible = false
+        }
+        onDoubleClicked: (m) => {
+            if (m.button !== Qt.LeftButton || game.phase !== "playing" || touchPress) return
+            if (selBox.visible) return
+            const additive = (m.modifiers & Qt.ShiftModifier) !== 0
+            if (game.selectTypeAt(m.x, m.y, additive)) {
+                skipSelectRelease = true
+                boxing = false
+                selBox.visible = false
+                return
+            }
+            nav.recenterAt(m.x, m.y)
         }
         onWheel: (w) => nav.wheel(w.angleDelta.y * game.zoomSensitivity, w.x, w.y)
     }

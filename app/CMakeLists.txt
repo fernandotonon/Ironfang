@@ -110,6 +110,16 @@ clay_app(ironfang
         ${IRONFANG_CLAN_ICONS}
 )
 
+if(APPLE AND NOT IOS AND NOT EMSCRIPTEN)
+    set(IRONFANG_ICNS "${CMAKE_CURRENT_SOURCE_DIR}/icons/app/ironfang.icns")
+    set_source_files_properties("${IRONFANG_ICNS}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(ironfang PRIVATE "${IRONFANG_ICNS}")
+    set_target_properties(ironfang PROPERTIES
+        MACOSX_BUNDLE_ICON_FILE ironfang.icns
+        MACOSX_BUNDLE_BUNDLE_NAME "Ironfang"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "com.ironfang.game")
+endif()
+
 if(EMSCRIPTEN)
     # Clayground defaults the wasm heap to 64 MB; the runtime assets compiled into the binary
     # (QRC) plus Qt Quick 3D need more. The heap still grows on demand (ALLOW_MEMORY_GROWTH).

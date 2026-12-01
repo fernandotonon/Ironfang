@@ -1,5 +1,5 @@
 
-material qtmesh_gen3d_1_1796110085568_mesh_mat
+material qtmesh_gen3d_1_1796131934078_mesh_mat
 {
 	technique
 	{
@@ -10,28 +10,28 @@ material qtmesh_gen3d_1_1796110085568_mesh_mat
 
 			texture_unit diffuse_map
 			{
-				texture qtmesh_gen3d_1_1796110085568_diffuse.png 10
+				texture qtmesh_gen3d_1_1796131934078_diffuse.png 10
 				colour_op_ex modulate src_texture src_diffuse
 				colour_op_multipass_fallback dest_colour zero
 			}
 
 			texture_unit normal_map
 			{
-				texture qtmesh_gen3d_1_1796110085568_normal.png 10
+				texture qtmesh_gen3d_1_1796131934078_normal.png 10
 				colour_op_ex source1 src_current src_current
 				colour_op_multipass_fallback dest_colour zero
 			}
 
 			texture_unit roughness
 			{
-				texture qtmesh_gen3d_1_1796110085568_roughness.png 10
+				texture qtmesh_gen3d_1_1796131934078_roughness.png 10
 				colour_op_ex source1 src_current src_current
 				colour_op_multipass_fallback dest_colour zero
 			}
 
 			texture_unit metallic
 			{
-				texture qtmesh_gen3d_1_1796110085568_metallic.png 10
+				texture qtmesh_gen3d_1_1796131934078_metallic.png 10
 				colour_op_ex source1 src_current src_current
 				colour_op_multipass_fallback dest_colour zero
 			}

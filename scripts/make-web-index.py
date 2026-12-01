@@ -26,4 +26,8 @@ html = (html.replace("@WASM_BYTES@", str(size))
             .replace("@HAS_MANIFEST@", "true" if manifest else "false"))
 open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(html)
 shutil.copy(os.path.join(root, "web", "loading-ironfang.webp"), os.path.join(d, "loading-ironfang.webp"))
+for name in ("favicon.ico", "favicon-16.png", "favicon-32.png", "favicon-48.png", "apple-touch-icon.png"):
+    src = os.path.join(root, "web", name)
+    if os.path.exists(src):
+        shutil.copy(src, os.path.join(d, name))
 print(f"wrote {os.path.join(d, 'index.html')} (wasm {size / 1048576:.1f} MB, manifest={manifest})")

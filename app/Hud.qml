@@ -393,22 +393,21 @@ Item {
         color: "#6f7580"; font.pixelSize: 10 * hud.textScale
     }
 
-    // ---- touch toolbar (phones/tablets): big targets for what has no gesture -------------------
+    // ---- quick-select toolbar (always on): army / workers / clear / home camera -------------------
     Column {
-        visible: hud.touchMode
         anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 8 }
-        spacing: 8
+        spacing: hud.touchMode ? 8 : 6
         component TouchButton: Rectangle {
             id: tb
             property string label: ""
             property string icon: ""
             signal clicked()
-            width: 64; height: 56; radius: 8
+            width: hud.touchMode ? 64 : 56; height: hud.touchMode ? 56 : 48; radius: 8
             color: ma.pressed ? "#7d5a2a" : "#cc2b2418"; border.color: "#c9973b"; border.width: 1
             Column {
                 anchors.centerIn: parent; spacing: 2
-                Text { text: tb.icon; color: hud.gold; font.pixelSize: 20 * hud.textScale; anchors.horizontalCenter: parent.horizontalCenter }
-                Text { text: tb.label; color: hud.ink; font.pixelSize: 11 * hud.textScale; anchors.horizontalCenter: parent.horizontalCenter }
+                Text { text: tb.icon; color: hud.gold; font.pixelSize: (hud.touchMode ? 20 : 16) * hud.textScale; anchors.horizontalCenter: parent.horizontalCenter }
+                Text { text: tb.label; color: hud.ink; font.pixelSize: (hud.touchMode ? 11 : 10) * hud.textScale; anchors.horizontalCenter: parent.horizontalCenter }
             }
             MouseArea { id: ma; anchors.fill: parent; onClicked: tb.clicked() }
         }

@@ -39,12 +39,12 @@ var mission = {
         { type: "dead_tree", x: 8, z: 18 },   { type: "dead_tree", x: 56, z: 18 },
         { type: "dead_tree", x: 14, z: 60 },  { type: "dead_tree", x: 50, z: 60 },
         { type: "broken_cart", x: 32, z: 26 },
-        // garrison
-        { type: "goblin_worker", team: "player", x: 28, z: 48 }, { type: "goblin_worker", team: "player", x: 30, z: 49 },
-        { type: "goblin_worker", team: "player", x: 34, z: 49 }, { type: "goblin_worker", team: "player", x: 36, z: 48 },
-        { tag: "rukhar", type: "orc_warrior", team: "player", x: 30, z: 33 },
-        { type: "orc_warrior", team: "player", x: 34, z: 33 }, { type: "orc_warrior", team: "player", x: 32, z: 34 },
-        { type: "orc_archer", team: "player", x: 29, z: 36 }, { type: "orc_archer", team: "player", x: 35, z: 36 }
+        // garrison (kept clear of fortress 10x10 and foundry 8x8 footprints)
+        { type: "goblin_worker", team: "player", x: 28, z: 47 }, { type: "goblin_worker", team: "player", x: 30, z: 47 },
+        { type: "goblin_worker", team: "player", x: 34, z: 47 }, { type: "goblin_worker", team: "player", x: 36, z: 47 },
+        { tag: "rukhar", type: "orc_warrior", team: "player", x: 30, z: 31 },
+        { type: "orc_warrior", team: "player", x: 34, z: 31 }, { type: "orc_warrior", team: "player", x: 32, z: 30 },
+        { type: "orc_archer", team: "player", x: 28, z: 32 }, { type: "orc_archer", team: "player", x: 36, z: 32 }
     ],
 
     objectives: [
