@@ -48,9 +48,9 @@ function returnFromChase(unit) {
     if (unit.order === "attackMove" && Combat.isValidTarget(unit.primaryTarget)) unit.target = unit.primaryTarget
     else if (unit.order === "idle" && origin) { unit.returning = true; unit.moveTo(origin) }
 }
-function step(unit, dt, scan, candidates, fire, canWalk) {
+function step(unit, dt, scan, candidates, fire, canWalk, attackSpeed) {
     if (!unit.alive || unit.team === "neutral") return
-    unit.cooldown = Math.max(0, unit.cooldown - dt)
+    unit.cooldown = Math.max(0, unit.cooldown - dt * (attackSpeed || 1))
     if (unit.order === "move" && !unit.path.length) arrived(unit)
     if (unit.order === "escort" && (!unit.escortTarget || !unit.escortTarget.alive || unit.escortTarget.team !== unit.team)) {
         unit.escortTarget = null

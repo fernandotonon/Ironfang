@@ -24,7 +24,7 @@ Node {
     property real hp: 100
     property real maxHp: 100
     // Rescued cages disappear; destroyed combat structures retain their wreckage.
-    visible: alive || stats.rescue !== true
+    visible: typeId === "iron_scrap" ? !depleted : alive || stats.rescue !== true
     property bool alive: true
     property bool untargetable: stats.obstacle === true || stats.resource === true
     property real iron: 0                    // resource nodes
@@ -40,8 +40,8 @@ Node {
     property real cooldown: 0
     property real hitFlash: 0                // 0..1, decays
 
-    readonly property real footW: stats.footprint ? stats.footprint.w : 4
-    readonly property real footD: stats.footprint ? stats.footprint.d : 4
+    readonly property real footW: stats.footprint ? stats.footprint.w : typeId === "iron_scrap" ? 1.2 : 4
+    readonly property real footD: stats.footprint ? stats.footprint.d : typeId === "iron_scrap" ? 1.2 : 4
     // combat treats the footprint as a disc
     readonly property real radius: Math.min(footW, footD) * 0.5
     readonly property bool useRuined: !productionEnabled && !!typeDef.ruinedModel
@@ -88,9 +88,9 @@ Node {
     Box3D {
         visible: !root.modelReady
         width: root.footW * 0.9
-        height: root.typeDef.placeholderHeight || (root.stats.resource ? 1.6 : (root.stats.obstacle ? 1.8 : 5))
+        height: root.typeId === "iron_scrap" ? 0.42 : root.typeDef.placeholderHeight || (root.stats.resource ? 1.6 : (root.stats.obstacle ? 1.8 : 5))
         depth: root.footD * 0.9
-        color: root.typeDef.placeholderColor || (root.team === "enemy" ? "#7a3f3a" : (root.team === "player" ? "#6b4f3d" : "#5d6066"))
+        color: root.typeId === "iron_scrap" ? "#b8cbd2" : root.typeDef.placeholderColor || (root.team === "enemy" ? "#7a3f3a" : (root.team === "player" ? "#6b4f3d" : "#5d6066"))
         useToonShading: true
         showEdges: true
         edgeColor: "#26221e"

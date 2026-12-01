@@ -4,6 +4,7 @@
 // `screen`: menu | campaign | briefing | results | settings | credits | paused | ""
 import QtQuick
 import "scripts/Campaign.js" as Campaign
+import "scripts/Clan.js" as Clan
 import "scripts/Mission.js" as Mission
 import "config/balance.js" as Balance
 import "scripts/Controls.js" as Controls
@@ -14,6 +15,21 @@ Item {
     property var progress: null              // Save progress document
     property var settings: null              // Save settings document
     property string screen: "menu"
+    property string upgradesReturn: "campaign"
+    function openUpgrades() { upgradesReturn = screen; screen = "upgrades" }
+    function clanIcon(id) { return Qt.resolvedUrl("icons/clan/" + id + ".png") }
+    function clanEffect(id) {
+        const c = Balance.clan
+        const percent = fraction => Math.round(fraction * 100)
+        return Loc.tr("clan.effect." + id, {
+            carry: percent(c.carry), speed: percent(c.loadedSpeed),
+            scrap: Math.max(1, Math.round(Balance.units.goblin_worker.carry * c.scrapFraction)),
+            deliveries: c.deliveries, bonus: Balance.units.orc_warrior.cost * c.chestFraction,
+            front: percent(c.frontalReduction), arc: c.frontalArc, stance: percent(c.stanceReduction), still: c.stanceSeconds,
+            lengths: c.advanceLengths, stun: c.staggerSeconds, cooldown: c.breakthroughCooldown,
+            rally: percent(c.bannerSpeed), duration: c.bannerSeconds, radius: c.bannerLengths
+        })
+    }
     property string remappingAction: ""
     readonly property real textScale: game ? game.uiTextScale : 1
     onScreenChanged: if (screen !== "settings") remappingAction = ""
@@ -68,7 +84,7 @@ Item {
     Rectangle { anchors.fill: parent; color: fe.screen === "paused" || fe.screen === "results" ? "#a814161a" : "#f214161a" }
     Image {
         anchors.fill: parent
-        visible: ["menu", "campaign", "settings", "credits"].indexOf(fe.screen) >= 0
+        visible: ["menu", "campaign", "upgrades", "settings", "credits"].indexOf(fe.screen) >= 0
         readonly property string art: "assets/runtime/illustrations/" + (fe.screen === "menu" ? "m2_stolen_mine" : "m6_traitors_gate") + "-v1.jpg"
         source: fe.game && fe.game.assetBase ? fe.game.assetBase + art : Qt.resolvedUrl(art)
         fillMode: Image.PreserveAspectCrop; asynchronous: true; opacity: 0.22
@@ -83,9 +99,12 @@ Item {
         property bool primary: false
         property bool usable: true
         signal clicked()
+        activeFocusOnTab: fe.screen === "upgrades" && usable
+        Keys.onSpacePressed: if (usable) clicked()
+        Keys.onReturnPressed: if (usable) clicked()
         width: 320; height: note !== "" ? 34 + noteText.implicitHeight + 10 : 42; radius: 5
         color: !usable ? "#221f1c" : ma.pressed ? "#7d5a2a" : (ma.containsMouse ? "#5a4222" : (primary ? "#4a3620" : "#2b2418"))
-        border.color: !usable ? "#4a4038" : primary ? fe.gold : fe.edge; border.width: 1
+        border.color: !usable ? "#4a4038" : primary || activeFocus ? fe.gold : fe.edge; border.width: activeFocus ? 2 : 1
         opacity: usable ? 1 : 0.75
         Column {
             anchors.centerIn: parent; spacing: 2; width: mb.width - 24
@@ -247,6 +266,161 @@ Item {
         Footer {}
     }
 
+    component UpgradeNode: Rectangle {
+        id: node
+        required property string upgrade
+        readonly property string status: tree.status(upgrade)
+        width: (parent.width - 8) / 2
+        height: Math.max(64, nodeText.implicitHeight + 14)
+        radius: 5
+        color: tree.selected === upgrade ? "#4a3620" : "#242329"
+        border.color: activeFocus || tree.selected === upgrade ? fe.gold : fe.edge
+        border.width: activeFocus || tree.selected === upgrade ? 2 : 1
+        activeFocusOnTab: true
+        function select() { tree.selected = upgrade; forceActiveFocus() }
+        onActiveFocusChanged: if (activeFocus) {
+            const top = mapToItem(treeContents, 0, 0).y
+            if (top < treeScroll.contentY) treeScroll.contentY = top
+            else if (top + height > treeScroll.contentY + treeScroll.height)
+                treeScroll.contentY = top + height - treeScroll.height
+        }
+        Keys.onSpacePressed: select()
+        Keys.onReturnPressed: select()
+        MouseArea { anchors.fill: parent; onClicked: node.select() }
+        Row {
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 6 }
+            spacing: 5
+            Image {
+                source: fe.clanIcon(node.upgrade); width: 42; height: 42
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Column {
+                id: nodeText
+                width: parent.width - 47
+                anchors.verticalCenter: parent.verticalCenter
+                Body { width: parent.width; text: Loc.tr("clan." + node.upgrade) }
+                Small { width: parent.width; text: node.status }
+            }
+        }
+    }
+
+    Item {
+        id: tree
+        anchors.fill: parent
+        visible: fe.screen === "upgrades"
+        property string selected: "deep_pockets"
+        property bool confirm: false
+        readonly property var owned: (void fe.progressRev, fe.progress ? Clan.build(fe.progress.campaign) : [])
+        readonly property int xp: (void fe.progressRev, fe.progress ? Clan.available(fe.progress.campaign) : 0)
+        readonly property var required: Clan.prerequisites(selected) || []
+        readonly property bool canBuy: !owned.includes(selected) && Clan.unlocked(owned, selected) && xp >= Balance.clan.cost
+        function status(id) {
+            if (owned.includes(id)) return Loc.tr("clan.owned")
+            if (!Clan.unlocked(owned, id)) return Loc.tr("clan.locked")
+            return xp >= Balance.clan.cost ? Loc.tr("clan.affordable") : Loc.tr("clan.missing", {xp: Balance.clan.cost - xp})
+        }
+        onVisibleChanged: if (!visible) confirm = false
+        Column {
+            id: treeHeader
+            anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: 12 }
+            spacing: 5
+            Heading { text: Loc.tr("clan.title"); font.pixelSize: Math.min(34 * fe.textScale, tree.width / 10); font.letterSpacing: 2 }
+            Body { anchors.horizontalCenter: parent.horizontalCenter; color: fe.gold; text: Loc.tr("clan.xp", {xp: tree.xp}) }
+        }
+        Flickable {
+            id: treeScroll
+            anchors { left: parent.left; right: parent.right; top: treeHeader.bottom; bottom: treeFooter.top; margins: 8 }
+            contentWidth: width; contentHeight: treeContents.height + 10; clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: treeContents
+                width: Math.min(parent.width - 12, 920); x: (treeScroll.width - width) / 2
+                spacing: 12
+                Grid {
+                    id: branchGrid
+                    width: parent.width
+                    columns: width >= 690 ? 2 : 1
+                    spacing: 14
+                    Repeater {
+                        model: Balance.clan.branches
+                        delegate: Column {
+                            id: branch
+                            required property var modelData
+                            required property int index
+                            width: (branchGrid.width - (branchGrid.columns - 1) * branchGrid.spacing) / branchGrid.columns
+                            spacing: 4
+                            Heading { text: branch.index === 0 ? Loc.tr("clan.goblins") : Loc.tr("clan.warriors"); font.pixelSize: 21 * fe.textScale; font.letterSpacing: 1 }
+                            UpgradeNode { upgrade: branch.modelData[0]; anchors.horizontalCenter: parent.horizontalCenter }
+                            Item {
+                                width: parent.width; height: 16
+                                Rectangle { x: parent.width / 4; width: parent.width / 2; y: 7; height: 2; color: fe.edge }
+                                Repeater {
+                                    model: [0.25, 0.5, 0.75]
+                                    Rectangle { x: parent.width * modelData; width: 2; height: 9; y: index === 1 ? 0 : 7; color: fe.edge }
+                                }
+                            }
+                            Row {
+                                width: parent.width; spacing: 8
+                                UpgradeNode { upgrade: branch.modelData[1] }
+                                UpgradeNode { upgrade: branch.modelData[2] }
+                            }
+                            Item {
+                                width: parent.width; height: 16
+                                Rectangle { x: parent.width / 4; width: parent.width / 2; y: 7; height: 2; color: fe.edge }
+                                Repeater {
+                                    model: [0.25, 0.5, 0.75]
+                                    Rectangle { x: parent.width * modelData; width: 2; height: 9; y: index === 1 ? 7 : 0; color: fe.edge }
+                                }
+                            }
+                            UpgradeNode { upgrade: branch.modelData[3]; anchors.horizontalCenter: parent.horizontalCenter }
+                            Small { anchors.horizontalCenter: parent.horizontalCenter; text: Loc.tr("clan.either") }
+                        }
+                    }
+                }
+            }
+        }
+        Column {
+            id: treeFooter
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 8 }
+            spacing: 5; width: Math.min(parent.width - 20, 650)
+            Small { visible: tree.confirm; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Loc.tr("clan.reset_confirm") }
+            Rectangle {
+                visible: !tree.confirm
+                width: parent.width; height: preview.implicitHeight + 20
+                radius: 5; color: fe.panel; border.color: fe.edge
+                Column {
+                    id: preview
+                    x: 10; y: 10; width: parent.width - 20; spacing: 4
+                    Body { width: parent.width; text: Loc.tr("clan.selected", {name: Loc.tr("clan." + tree.selected), state: tree.status(tree.selected)}); color: fe.gold; font.bold: true }
+                    Body { width: parent.width; text: fe.clanEffect(tree.selected) }
+                    Small {
+                        width: parent.width
+                        text: tree.required.length ? Loc.tr("clan.requires", {names: tree.required.map(id => Loc.tr("clan." + id)).join(Loc.tr("clan.or"))}) : Loc.tr("clan.no_prerequisite")
+                    }
+                }
+            }
+            Row {
+                width: parent.width; spacing: 6
+                MenuButton { width: (parent.width - 12) / 3; label: tree.confirm ? Loc.tr("common.cancel") : Loc.tr("common.back"); onClicked: { if (tree.confirm) tree.confirm = false; else fe.screen = fe.upgradesReturn } }
+                MenuButton {
+                    width: (parent.width - 12) / 3
+                    label: Loc.tr("clan.reset")
+                    usable: tree.owned.length > 0
+                    onClicked: {
+                        if (!tree.confirm) tree.confirm = true
+                        else if (fe.game.editClan("")) tree.confirm = false
+                    }
+                }
+                MenuButton {
+                    width: (parent.width - 12) / 3
+                    label: Loc.tr("clan.buy", {xp: Balance.clan.cost})
+                    primary: true; usable: tree.canBuy && !tree.confirm
+                    onClicked: fe.game.editClan(tree.selected)
+                }
+            }
+        }
+    }
+
     // ---- campaign map (list form until the illustrated map exists - docs/asset-requests.md) -------
     Item {
         anchors.fill: parent; visible: fe.screen === "campaign"
@@ -258,6 +432,7 @@ Item {
             x: (campaignScroll.width - width) / 2; y: 30
             spacing: 10; width: Math.min(campaignScroll.width - 40, 760)
             Heading { text: Loc.tr("campaign.title") }
+            MenuButton { anchors.horizontalCenter: parent.horizontalCenter; label: Loc.tr("clan.title"); onClicked: fe.openUpgrades() }
             Small { anchors.horizontalCenter: parent.horizontalCenter; text: Loc.tr("campaign.subtitle") }
             Item { width: 1; height: 6 }
             Repeater {
@@ -415,7 +590,6 @@ Item {
                     visible: best !== null
                     text: best ? Loc.tr("briefing.best", { medal: fe.medalName(best.medal), time: Loc.fmtTime(best.time) }) : ""
                 }
-                Item { width: 1; height: 8 }
                 Row {
                     spacing: 10
                     MenuButton { width: (briefDetails.width - 10) / 2; primary: true; usable: briefingPage.m !== null; label: Loc.tr("briefing.start"); onClicked: fe.startMissionRequested(fe.selectedMission, fe.selectedDifficulty) }
@@ -427,19 +601,24 @@ Item {
     }
 
     // ---- results ---------------------------------------------------------------------------------
-    Item {
+    Flickable {
+        id: resultsScroll
         anchors.fill: parent; visible: fe.screen === "results"
-        readonly property var r: fe.lastResult
+        contentWidth: width; contentHeight: Math.max(height, resultCard.height + 24); clip: true
+        boundsBehavior: Flickable.StopAtBounds
         Rectangle {
-            anchors.centerIn: parent; width: 560; height: col.implicitHeight + 40; radius: 8; color: fe.panel; border.color: parent.r && parent.r.victory ? fe.gold : fe.red
+            id: resultCard
+            x: (resultsScroll.width - width) / 2; y: (resultsScroll.contentHeight - height) / 2
+            width: Math.min(560, resultsScroll.width - 24); height: col.implicitHeight + 40
+            radius: 8; color: fe.panel; border.color: col.r && col.r.victory ? fe.gold : fe.red
             Column {
                 id: col
                 anchors { top: parent.top; topMargin: 20; horizontalCenter: parent.horizontalCenter }
-                spacing: 8; width: 500
+                spacing: 8; width: Math.min(500, parent.width - 24)
                 readonly property var r: fe.lastResult
                 Heading { text: col.r ? (col.r.victory ? Loc.tr("results.victory") : Loc.tr("results.defeat")) : ""; color: col.r && col.r.victory ? fe.gold : fe.red }
                 Small { anchors.horizontalCenter: parent.horizontalCenter; text: col.r ? col.r.missionTitle + "  ·  " + fe.difficultyName(col.r.difficulty) : "" }
-                Body { anchors.horizontalCenter: parent.horizontalCenter; horizontalAlignment: Text.AlignHCenter; width: 480; text: col.r ? Loc.trOr(col.r.outcomeText) : "" }
+                Body { anchors.horizontalCenter: parent.horizontalCenter; horizontalAlignment: Text.AlignHCenter; width: parent.width; text: col.r ? Loc.trOr(col.r.outcomeText) : "" }
                 Row {
                     visible: col.r && col.r.victory
                     anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
@@ -448,9 +627,12 @@ Item {
                 }
                 Item { width: 1; height: 4 }
                 Grid {
-                    columns: 2; columnSpacing: 30; rowSpacing: 4; anchors.horizontalCenter: parent.horizontalCenter
-                    component Stat: Row { property string k: ""; property string v: ""; spacing: 8; width: 230
-                        Small { text: k; width: 150 } Text { text: v; color: fe.ink; font.pixelSize: 12 * fe.textScale; font.bold: true } }
+                    id: statsGrid
+                    columns: col.width >= 395 ? 2 : 1
+                    columnSpacing: 16; rowSpacing: 4; anchors.horizontalCenter: parent.horizontalCenter
+                    readonly property real cellWidth: (col.width - (columns - 1) * columnSpacing) / columns
+                    component Stat: Row { property string k: ""; property string v: ""; spacing: 8; width: statsGrid.cellWidth
+                        Small { text: k; width: parent.width * 0.62 } Text { text: v; color: fe.ink; font.pixelSize: 12 * fe.textScale; font.bold: true } }
                     Stat { k: Loc.tr("results.time"); v: col.r ? Loc.fmtTime(col.r.time) : "" }
                     Stat { k: Loc.tr("results.iron_gathered"); v: col.r ? String(col.r.ironGathered) : "" }
                     Stat { k: Loc.tr("results.units_produced"); v: col.r ? String(col.r.unitsProduced) : "" }
@@ -462,16 +644,25 @@ Item {
                 }
                 Small { visible: col.r && col.r.newlyUnlocked.length > 0; anchors.horizontalCenter: parent.horizontalCenter; color: fe.gold
                         text: col.r ? Loc.tr("results.unlocked", { mission: col.r.newlyUnlocked.map(id => fe.missionTitle(Campaign.info(id))).join(", ") }) : "" }
-                Item { width: 1; height: 8 }
+                Item { width: 1; height: 4 }
+                Small {
+                    anchors.horizontalCenter: parent.horizontalCenter; color: fe.gold
+                    visible: col.r && col.r.victory && col.r.campaign
+                    text: col.r && col.r.firstClear ? Loc.tr("clan.first_clear", {xp: Balance.clan.reward}) : Loc.tr("clan.already_earned")
+                }
+                MenuButton { anchors.horizontalCenter: parent.horizontalCenter; visible: col.r && col.r.campaign; width: Math.min(320, col.width); label: Loc.tr("clan.title"); onClicked: fe.openUpgrades() }
                 Row {
-                    anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
+                    id: resultActions
+                    anchors.horizontalCenter: parent.horizontalCenter; spacing: 8
+                    readonly property real buttonWidth: Math.min(160, (col.width - spacing * (nextAction.visible ? 2 : 1)) / (nextAction.visible ? 3 : 2))
                     MenuButton {
+                        id: nextAction
                         readonly property string next: (void fe.progressRev, fe.progress && col.r && col.r.victory && col.r.campaign ? Campaign.nextMission(fe.progress) : "")
-                        visible: next !== ""; width: 160; primary: true; label: Loc.tr("results.next_mission")
+                        visible: next !== ""; width: resultActions.buttonWidth; primary: true; label: Loc.tr("results.next_mission")
                         onClicked: { fe.selectedMission = next; fe.screen = "briefing" }
                     }
-                    MenuButton { width: 160; primary: !(col.r && col.r.victory); label: Loc.tr("results.replay"); onClicked: fe.restartRequested() }
-                    MenuButton { width: 160; label: col.r && col.r.campaign ? Loc.tr("results.campaign_map") : Loc.tr("results.main_menu")
+                    MenuButton { width: resultActions.buttonWidth; primary: !(col.r && col.r.victory); label: Loc.tr("results.replay"); onClicked: fe.restartRequested() }
+                    MenuButton { width: resultActions.buttonWidth; label: col.r && col.r.campaign ? Loc.tr("results.campaign_map") : Loc.tr("results.main_menu")
                                  onClicked: fe.quitToMenuRequested() }
                 }
             }
@@ -484,6 +675,12 @@ Item {
         textScale: fe.textScale
         assetBase: fe.game ? fe.game.assetBase : ""
         onContinueRequested: fe.screen = "results"
+        Column {
+            anchors { top: parent.top; left: parent.left; margins: 10 }
+            spacing: 4
+            Small { color: fe.gold; text: fe.lastResult && fe.lastResult.firstClear ? Loc.tr("clan.first_clear", {xp: Balance.clan.reward}) : Loc.tr("clan.already_earned") }
+            MenuButton { width: 210; label: Loc.tr("clan.title"); onClicked: fe.openUpgrades() }
+        }
     }
 
     // ---- settings (persisted independently from progress) ------------------------------------------

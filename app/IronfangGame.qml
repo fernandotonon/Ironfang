@@ -18,6 +18,7 @@ import "scripts/Environment.js" as Environment
 import "scripts/Abilities.js" as Abilities
 import "scripts/CampaignSmoke.js" as CampaignSmoke
 import "scripts/Checkpoint.js" as Checkpoint
+import "scripts/Clan.js" as Clan
 import "scripts/Controls.js" as Controls
 import "scripts/Gather.js" as Gather
 import "scripts/EnemyAI.js" as EnemyAI
@@ -181,7 +182,7 @@ Item {
         running: game.uiShotsLang !== ""
         interval: 700; repeat: true
         property int step: 0
-        readonly property var screens: ["menu", "campaign", "briefing", "settings", "credits", "paused", "results"]
+        readonly property var screens: ["menu", "campaign", "briefing", "settings", "credits", "paused", "results", "upgrades"]
         onTriggered: {
             const idx = Math.floor(step / 2), shoot = step % 2 === 1
             if (idx >= screens.length) { Qt.quit(); return }
@@ -190,7 +191,7 @@ Item {
                 Loc.setLanguage(game.uiShotsLang)
                 if (sc === "paused") { if (phase !== "playing" && phase !== "paused") startMission("classic_siege", "warrior"); phase = "paused" }
                 else if (sc === "results") {
-                    lastResult = { missionId: "m1_embers", missionTitle: Loc.tr("mission.m1.title"), campaign: true, victory: true, time: 612, difficulty: "warchief",
+                    lastResult = { missionId: "m1_embers", missionTitle: Loc.tr("mission.m1.title"), campaign: true, victory: true, firstClear: true, time: 612, difficulty: "warchief",
                                    unitsProduced: 7, unitsLost: 3, unitsKilled: 12, buildingsDestroyed: 1, buildingsLost: 0, ironGathered: 840,
                                    optionalComplete: 1, optionalTotal: 1, outcomeText: "m1.victory", medal: "gold",
                                    previousBest: { medal: "steel", time: 700 }, newlyUnlocked: ["m2_stolen_mine"], survivalUnlocked: false }
@@ -198,6 +199,12 @@ Item {
                 } else {
                     if (phase !== "title") { clearWorld(); phase = "title" }
                     if (sc === "briefing") frontend.selectedMission = "m1_embers"
+                    if (sc === "upgrades") {
+                        progress.campaign.completed.m1_embers = true
+                        progress.campaign.completed.m2_stolen_mine = true
+                        progress.campaign.upgrades = ["deep_pockets"]
+                        frontend.progressRev++
+                    }
                     frontend.screen = sc
                 }
             } else screenshot("ui-" + game.uiShotsLang + "-" + sc)
@@ -257,6 +264,11 @@ Item {
         const saved = Checkpoint.clone(progress.checkpoint)
         startMission(saved.missionId, saved.difficulty)
         clearWorld()
+        if (Campaign.isCampaignMission(currentMissionId)) {
+            clanBuild = saved.clan ? saved.clan.build : []
+            clanDeliveries = saved.clan ? saved.clan.deliveries : 0
+            clanBanner = saved.clan && saved.clan.banner ? saved.clan.banner : null
+        }
         const entities = {}
         for (const data of saved.buildings) {
             const b = spawnBuilding(data.typeId, data.team, data.x, data.z, data)
@@ -319,10 +331,57 @@ Item {
     }
     Timer { id: quitTimer; interval: 800; onTriggered: Qt.quit() }
 
+    property var clanBuild: []
+    property int clanDeliveries: 0
+    property var clanBanner: null
+    property bool bannerPlacing: false
+    property var bannerPreview: null
+    readonly property var clanSnapshot: Campaign.isCampaignMission(currentMissionId)
+        ? {build: clanBuild, deliveries: clanDeliveries, banner: clanBanner} : null
+
+    function editClan(id) {
+        if (phase === "playing" || phase === "paused") return false
+        const previous = progress.campaign.upgrades
+        if (id === "") progress.campaign.upgrades = []
+        else if (!Clan.buy(progress.campaign, id)) return false
+        if (saveProgress()) return true
+        progress.campaign.upgrades = previous
+        frontend.progressRev++
+        return false
+    }
+
+    function toggleBanner() {
+        if (phase !== "playing" || !clanBuild.includes("rally_banner") || clanBanner) return
+        attackMoveArmed = false
+        bannerPlacing = !bannerPlacing
+        bannerPreview = null
+        if (bannerPlacing) flash(Loc.tr("clan.place_hint"))
+        forceActiveFocus()
+    }
+
+    function validBannerGround(point) {
+        return point && point.x >= 1 && point.z >= 1 && point.x <= mapSize - 1 &&
+            point.z <= mapSize - 1 && !Nav.isBlocked(point.x, point.z)
+    }
+
+    function placeBanner(point) {
+        if (phase !== "playing" || !bannerPlacing || clanBanner) return false
+        if (!validBannerGround(point)) { flash(Loc.tr("clan.invalid_ground")); return false }
+        clanBanner = {x: point.x, z: point.z, until: matchTime + Balance.clan.bannerSeconds}
+        bannerPlacing = false
+        bannerPreview = null
+        return true
+    }
+
     function startMatch(diff, def) {
         difficulty = diff || Balance.defaultDifficulty
         if (def) missionDef = def
         mission = Mission.load(missionDef, difficulty)
+        clanBuild = Campaign.isCampaignMission(currentMissionId) ? Clan.build(progress.campaign) : []
+        clanDeliveries = 0
+        clanBanner = null
+        bannerPlacing = false
+        bannerPreview = null
         clearWorld()
         mapSize = mission.map.size
         Nav.init(mapSize, mapSize, navCell)
@@ -356,7 +415,7 @@ Item {
         gameEvent("missionStarted", { id: mission.id })
     }
     onPhaseChanged: {
-        if (phase !== "playing") { attackMoveArmed = false; world.rig.keyAway = 0; world.rig.keyRight = 0 }
+        if (phase !== "playing") { bannerPlacing = false; bannerPreview = null; attackMoveArmed = false; world.rig.keyAway = 0; world.rig.keyRight = 0 }
         if (phase === "paused") audio.pauseMusic()
         else if (phase === "playing") { if (audio.musicPlaying) audio.resumeMusic(); else audio.startMusic() }
         else if (phase !== "victory" && phase !== "defeat") audio.stopMusic()
@@ -402,7 +461,7 @@ Item {
     // ---- entities --------------------------------------------------------------------------
     Component {
         id: unitComp
-        UnitView { highContrast: game.highContrastSelection; camYaw: world.rig.yaw; camPitch: world.rig.pitch; useModel: game.useModels; assetBase: game.assetBase }
+        UnitView { clanShieldCue: team === "player" && typeId === "orc_warrior" && game.clanBuild.includes("hold_the_line") && clanStill >= Balance.clan.stanceSeconds; highContrast: game.highContrastSelection; camYaw: world.rig.yaw; camPitch: world.rig.pitch; useModel: game.useModels; assetBase: game.assetBase }
     }
     Component {
         id: buildingComp
@@ -415,11 +474,15 @@ Item {
 
     function spawnUnit(typeId, team, x, z, def) {
         const stats = Object.assign({}, unitStatsFor(typeId, team))
+        if (team === "player" && typeId === "goblin_worker" && clanBuild.includes("deep_pockets"))
+            stats.carry = Clan.carry(stats.carry)
         stats.hp *= def && def.hpMultiplier ? def.hpMultiplier : 1
         stats.damage *= def && def.damageMultiplier ? def.damageMultiplier : 1
         const u = unitComp.createObject(world.unitRoot, {
             entityId: nextEntityId++, typeId: typeId, team: team, tag: (def && def.tag) || "",
             typeDef: Assets.unit(typeId), stats: stats,
+            cargoSpeed: team === "player" && typeId === "goblin_worker" && clanBuild.includes("trail_runners") ? 1 + Balance.clan.loadedSpeed : 1,
+            staggerImmune: !!(def && (def.staggerImmune || (def.tag && team === "enemy"))),
             nameKey: def && def.nameKey ? def.nameKey : (def && def.tag === "rukhar" ? "speaker.rukhar" : ""),
             visualScale: def && def.visualScale ? def.visualScale : 1,
             x: x, z: z, heading: team === "enemy" ? 200 : 20
@@ -536,7 +599,7 @@ Item {
         const p = nav.pickAt(sx, sy)
         if (p && p.object) {
             const hit = entityOf(p.object)
-            if (hit && (hit.isUnit ? hit.alive : true)) return hit
+            if (hit && (hit.isUnit ? hit.alive : hit.typeId !== "iron_scrap" || hit.iron > 0)) return hit
         }
         // screen-space capsule fallback for units (placeholders, gaps between limbs)
         let best = null, bestD = 1e9
@@ -810,7 +873,17 @@ Item {
         matchTime += dt
         tick++
         for (const unit of units) if (unit.alive) Abilities.step(unit, dt)
-        Steer.step(units, dt)
+        const tracked = clanBuild.includes("hold_the_line") || clanBuild.includes("breakthrough")
+            ? units.filter(u => u.alive && Clan.warrior(u)).map(u => ({unit: u, x: u.x, z: u.z, walking: u.path.length > 0})) : []
+        Steer.step(units, dt, matchTime)
+        for (const entry of tracked) {
+            const u = entry.unit
+            const distance = Combat.dist(u, entry)
+            const moved = distance > Balance.clan.movementEpsilon
+            u.clanStill = moved ? 0 : u.clanStill + dt
+            if (moved && entry.walking && matchTime >= u.breakthroughReadyAt)
+                u.clanAdvance = Math.min(u.clanAdvance + distance, Clan.warriorLength() * Balance.clan.advanceLengths)
+        }
         stepWorkers(dt)
         stepCombat(dt)
         stepTowers(dt)
@@ -984,8 +1057,22 @@ Item {
         approach: (w, node) => Combat.approachPoint(w, node, 0.25),
         findDropOff: (w) => game.buildings.filter(b => b.alive && b.team === "player" && b.stats.dropOff).sort((a, b) => Combat.dist(w, a) - Combat.dist(w, b))[0] || null,
         findDeposit: (w) => game.nearestDeposit(w),
-        deposit: (w, amount) => { Economy.deposit(game.economy, amount); game.iron = game.economy.iron; audio.play("deposit", 0.7); game.gameEvent("resourceDeposited", { amount: amount, total: game.economy.gathered }) }
+        deposit: (w, amount) => game.deliverIron(w, amount)
     })
+    function deliverIron(worker, amount) {
+        Economy.deposit(economy, amount)
+        if (clanBuild.includes("war_chest") && amount >= worker.stats.carry) {
+            clanDeliveries++
+            if (clanDeliveries >= Balance.clan.deliveries) {
+                clanDeliveries = 0
+                Economy.deposit(economy, Balance.units.orc_warrior.cost * Balance.clan.chestFraction)
+            }
+        }
+        iron = economy.iron
+        audio.play("deposit", 0.7)
+        gameEvent("resourceDeposited", {amount: amount, total: economy.gathered})
+    }
+
     function nearestDeposit(w) {
         let best = null, bestD = 1e9
         for (const b of buildings) {
@@ -1017,15 +1104,34 @@ Item {
         const scan = _aggroClock >= 0.2
         if (scan) _aggroClock = 0
         const candidates = units.concat(buildings)
-        for (const unit of units) Tactics.step(unit, dt, scan, candidates, (u, target) => {
-            if (u.stats.range > 0) { fireProjectile(u, target); audio.play("arrow_shot", 0.6) }
-            else { dealDamage(u, target, attackDamage(u, target)); audio.play(u.typeId === "ironhide_ogre" ? "ogre_hit" : "melee_hit", 0.7) }
-        }, point => point.x >= 1 && point.z >= 1 && point.x <= mapSize - 1 && point.z <= mapSize - 1 && !Nav.isBlocked(point.x, point.z))
+        for (const unit of units) {
+            if (!unit.alive || unit.staggerUntil > matchTime) continue
+            const rallied = clanBanner && matchTime < clanBanner.until && Clan.warrior(unit) &&
+                Combat.dist(unit, clanBanner) <= Clan.bannerRadius()
+            Tactics.step(unit, dt, scan, candidates, (u, target) => {
+                if (u.stats.range > 0) { fireProjectile(u, target); audio.play("arrow_shot", 0.6) }
+                else {
+                    breakthrough(u, target)
+                    dealDamage(u, target, attackDamage(u, target))
+                    audio.play(u.typeId === "ironhide_ogre" ? "ogre_hit" : "melee_hit", 0.7)
+                }
+            }, point => point.x >= 1 && point.z >= 1 && point.x <= mapSize - 1 && point.z <= mapSize - 1 && !Nav.isBlocked(point.x, point.z),
+            rallied ? 1 + Balance.clan.bannerSpeed : 1)
+        }
+    }
+
+    function breakthrough(unit, target) {
+        if (!clanBuild.includes("breakthrough") || !Clan.warrior(unit) ||
+                unit.clanAdvance < Clan.warriorLength() * Balance.clan.advanceLengths ||
+                matchTime < unit.breakthroughReadyAt || !target.isUnit || target.team !== "enemy" || target.staggerImmune) return
+        target.staggerUntil = matchTime + Balance.clan.staggerSeconds
+        unit.clanAdvance = 0
+        unit.breakthroughReadyAt = matchTime + Balance.clan.breakthroughCooldown
     }
 
     function dealDamage(attacker, target, amount) {
         if (!target || !target.alive) return
-        if (target.isUnit) amount *= Abilities.incomingMultiplier(target)
+        if (target.isUnit) amount *= Abilities.incomingMultiplier(target) * Clan.frontlineDamage(target, attacker, clanBuild)
         const killed = Combat.applyDamage(target, amount)
         if (attacker) Tactics.alert(target, attacker, units)
         target.hitFlash = 1
@@ -1036,6 +1142,10 @@ Item {
     function onKilled(target, attacker) {
         if (currentMissionId !== "classic_siege" && attacker && attacker.isUnit && attacker.team === "player") attacker.experience += target.isUnit ? 1 : 2
         if (target.isUnit) {
+            if (phase === "playing" && attacker && attacker.team === "player" && target.team === "enemy" &&
+                    clanBuild.includes("scrap_pickers") && !target.staggerImmune)
+                spawnBuilding("iron_scrap", "neutral", target.x, target.z,
+                              {iron: Math.max(1, Math.round(Balance.units.goblin_worker.carry * Balance.clan.scrapFraction))})
             target.die()
             audio.play("death", 0.7)
             if (target.team === "player") unitsLost++; else unitsKilled++
@@ -1167,7 +1277,7 @@ Item {
         }
         if (r.victory && progress.checkpoint && progress.checkpoint.missionId === currentMissionId) progress.checkpoint = null
         const rec = Campaign.recordResult(progress, currentMissionId, difficulty, r)
-        r.medal = rec.medal; r.previousBest = rec.previousBest; r.newlyUnlocked = rec.newlyUnlocked; r.survivalUnlocked = rec.survivalUnlocked
+        r.firstClear = rec.firstClear; r.medal = rec.medal; r.previousBest = rec.previousBest; r.newlyUnlocked = rec.newlyUnlocked; r.survivalUnlocked = rec.survivalUnlocked
         delete r.mission
         lastResult = r
         saveProgress()
@@ -1178,6 +1288,25 @@ Item {
     function missionTitleText() {
         const info = Campaign.info(currentMissionId)
         return info ? Loc.tr(info.titleKey) : (mission ? Loc.trOr(mission.title) : "")
+    }
+
+    Node {
+        parent: world.buildingRoot
+        readonly property var point: game.bannerPlacing ? game.bannerPreview
+            : game.clanBanner && game.matchTime < game.clanBanner.until ? game.clanBanner : null
+        visible: point !== null && game.phase === "playing"
+        x: point ? point.x : 0
+        z: point ? point.z : 0
+        Model {
+            source: "#Cylinder"; y: 0.035
+            scale: Qt.vector3d(Clan.bannerRadius() / 50, 0.0004, Clan.bannerRadius() / 50)
+            materials: PrincipledMaterial {
+                baseColor: game.validBannerGround(game.bannerPreview) || !game.bannerPlacing ? "#e0b24a" : "#c9432e"
+                opacity: 0.28; alphaMode: PrincipledMaterial.Blend; lighting: PrincipledMaterial.NoLighting
+            }
+        }
+        Box3D { visible: !game.bannerPlacing; width: 0.12; height: 2.6; depth: 0.12; color: "#69482a" }
+        Box3D { visible: !game.bannerPlacing; width: 1; height: 0.7; depth: 0.08; x: 0.55; y: 2.2; color: "#be4239"; showEdges: true }
     }
 
     // ---- 3D scene ----------------------------------------------------------------------------
@@ -1246,6 +1375,11 @@ Item {
             game.forceActiveFocus()
             touchPress = m.source === Qt.MouseEventSynthesizedByQt || m.source === Qt.MouseEventSynthesizedBySystem
             if (touchPress) game.touchMode = true
+            if (game.bannerPlacing) {
+                if (m.button === Qt.RightButton) game.toggleBanner()
+                else if (m.button === Qt.LeftButton) game.bannerPreview = nav.groundAt(m.x, m.y)
+                return
+            }
             if (game.attackMoveArmed) {
                 if (m.button === Qt.RightButton) { game.attackMoveArmed = false; return }
                 if (m.button === Qt.LeftButton) {
@@ -1265,6 +1399,7 @@ Item {
         }
         onCanceled: { boxing = false; selBox.visible = false; nav.cancel() }
         onPositionChanged: (m) => {
+            if (game.bannerPlacing) { game.bannerPreview = nav.groundAt(m.x, m.y); return }
             if (nav.move(m.x, m.y)) return
             if (boxing) {
                 selBox.set(x0, y0, m.x, m.y)
@@ -1274,6 +1409,7 @@ Item {
             }
         }
         onReleased: (m) => {
+            if (game.bannerPlacing && m.button === Qt.LeftButton) { game.placeBanner(nav.groundAt(m.x, m.y)); return }
             nav.end()
             if (!boxing) return
             boxing = false
@@ -1318,6 +1454,7 @@ Item {
     }
 
     Keys.onPressed: (e) => {
+        if (e.key === Qt.Key_Escape && bannerPlacing) { toggleBanner(); e.accepted = true; return }
         const rig = world.rig
         const action = Controls.actionFor(e.key, keyBindings)
         if (action) {
@@ -1742,6 +1879,8 @@ Item {
     // --autotest-m1: drives Mission 1 through its whole objective chain at 8x and reports the
     // results record (integration smoke test: new campaign -> Mission 1 -> results -> Mission 2 unlocked).
     readonly property bool autotestM1: Qt.application.arguments.indexOf("--autotest-m1") >= 0
+    readonly property bool autotestClan: autotestM1 && Qt.application.arguments.includes("--autotest-clan")
+    property bool clanTestReplay: false
     property string m1Stage: "start"
     Timer {
         running: game.autotestM1 && game.phase === "playing"
@@ -1782,9 +1921,127 @@ Item {
                         + " unlocked=" + JSON.stringify(r.newlyUnlocked) + " m2_unlocked=" + Campaign.isUnlocked(game.progress, "m2_stolen_mine")
                         + " tutorialCompleted=" + game.progress.tutorial.completed + " saved=" + (storage.read("progress") !== null))
             game.screenshot("autotest-m1-results")
+            if (autotestClan) {
+                try {
+                    checkClan(r.victory, "mission one did not win")
+                    if (!clanTestReplay) {
+                        checkClan(r.firstClear && Clan.available(progress.campaign) === 100, "missing first-clear XP")
+                        frontend.openUpgrades()
+                        checkClan(editClan("deep_pockets"), "first upgrade purchase")
+                        startMission("m2_stolen_mine", "story")
+                        const worker = units.find(u => u.typeId === "goblin_worker" && u.team === "player")
+                        checkClan(worker.stats.carry === 12.5, "purchased effect missing on mission two")
+                        checkClan(saveCheckpoint("clan-test"), "saving mission two")
+                        loadSaves()
+                        checkClan(restoreCheckpoint(), "reloading mission two")
+                        checkClan(units.find(u => u.typeId === "goblin_worker" && u.team === "player").stats.carry === 12.5, "reload stacked capacity")
+                        endMatch("defeat")
+                        frontend.openUpgrades()
+                        checkClan(editClan("") && Clan.available(progress.campaign) === 100, "post-defeat respec")
+                        restartMatch()
+                        checkClan(currentMissionId === "m2_stolen_mine" && !clanBuild.length, "retry did not use the respec")
+                        clanTestReplay = true
+                        m1Stage = "start"
+                        startMission("m1_embers", Balance.defaultDifficulty)
+                        return
+                    }
+                    checkClan(!r.firstClear && Clan.available(progress.campaign) === 100, "replay duplicated XP")
+                    testClanEffects()
+                    console.log("CLAN-ACCEPTANCE PASSED")
+                    quitTimer.start()
+                    return
+                } catch (error) {
+                    console.error("CLAN-ACCEPTANCE FAILED", error)
+                    Qt.exit(1)
+                    return
+                }
+            }
             if (Qt.platform.os !== "wasm") Qt.callLater(function() { quitTimer.start() })
         }
     }
+    function checkClan(condition, detail) {
+        if (!condition) throw new Error(detail)
+    }
+
+    function testClanEffects() {
+        // Exercise the battle handlers with each of the two valid seven-upgrade builds.
+        for (const m of Campaign.missions()) progress.campaign.completed[m.id] = true
+        progress.campaign.upgrades = ["deep_pockets", "trail_runners", "scrap_pickers", "war_chest",
+                                      "iron_shields", "hold_the_line", "rally_banner"]
+        startMission("m2_stolen_mine", "story")
+        const worker = units.find(u => u.team === "player" && u.typeId === "goblin_worker")
+        const warrior = units.find(u => Clan.warrior(u))
+        const enemy = spawnUnit("orc_warrior", "enemy", warrior.x, warrior.z + 2)
+        const full = worker.stats.carry
+        checkClan(full === 12.5, "Deep Pockets capacity")
+        const normalSpeed = worker.movementSpeed
+        worker.carried = full
+        checkClan(Math.abs(worker.movementSpeed / normalSpeed - 1.2) < 0.0001, "Trail Runners loaded speed")
+        worker.carried = 0
+        checkClan(worker.movementSpeed === normalSpeed, "Trail Runners unloading")
+
+        const before = economy.iron
+        deliverIron(worker, full - 1)
+        for (let n = 0; n < 4; ++n) deliverIron(worker, full)
+        checkClan(clanDeliveries === 4 && economy.iron - before === full * 5 - 1, "War Chest partial and four full loads")
+        deliverIron(worker, full)
+        checkClan(clanDeliveries === 0 && economy.iron - before === full * 6 - 1 + 40, "War Chest fifth full load")
+
+        warrior.heading = 0
+        const originHp = warrior.hp
+        dealDamage(enemy, warrior, 10)
+        checkClan(Math.abs(originHp - warrior.hp - 8.5) < 0.001, "Iron Shields frontal damage")
+        warrior.heading = 180
+        dealDamage(enemy, warrior, 10)
+        checkClan(Math.abs(originHp - warrior.hp - 18.5) < 0.001, "Iron Shields rear damage")
+        warrior.clanStill = 2.1
+        dealDamage(enemy, warrior, 10)
+        checkClan(Math.abs(originHp - warrior.hp - 27) < 0.001 && warrior.clanShieldCue, "Hold the Line reduction and cue")
+
+        dealDamage(warrior, enemy, 1000)
+        dealDamage(warrior, enemy, 1000)
+        const scrap = buildings.filter(b => b.typeId === "iron_scrap")
+        checkClan(scrap.length === 1 && scrap[0].iron === 1, "Scrap Pickers eligible drop once")
+        worker.carried = 0
+        worker.gatherNode = scrap[0]
+        worker.gatherState = "gathering"
+        Gather.step(worker, worker.stats.gatherTime, gatherCtx)
+        checkClan(worker.carried === 1 && scrap[0].iron === 0, "Scrap Pickers gathering")
+
+        toggleBanner()
+        checkClan(!placeBanner(null) && bannerPlacing && !clanBanner, "banner invalid ground used charge")
+        toggleBanner()
+        checkClan(!bannerPlacing && !clanBanner, "banner cancel used charge")
+        toggleBanner()
+        const point = {x: warrior.x, z: warrior.z}
+        checkClan(placeBanner(point) && !!clanBanner, "banner valid placement")
+        warrior.cooldown = 2
+        stepCombat(0.1)
+        checkClan(Math.abs(warrior.cooldown - 1.875) < 0.0001, "Rally Banner attack speed")
+        checkClan(saveCheckpoint("clan-test") && restoreCheckpoint(), "clan checkpoint round trip")
+        checkClan(clanBanner && Math.abs(clanBanner.until - matchTime - 12) < 0.001 &&
+                  buildings.some(b => b.typeId === "iron_scrap" && b.iron === 0), "checkpoint banner duration and scrap")
+        toggleBanner()
+        checkClan(!bannerPlacing, "checkpoint replenished the spent banner charge")
+
+        progress.campaign.upgrades = ["iron_shields", "breakthrough"]
+        startMission("m2_stolen_mine", "story")
+        const charger = units.find(u => Clan.warrior(u))
+        const foe = spawnUnit("orc_warrior", "enemy", charger.x, charger.z + 2)
+        breakthrough(charger, foe)
+        checkClan(foe.staggerUntil === 0, "Breakthrough armed at spawn")
+        charger.clanAdvance = Clan.warriorLength() * Balance.clan.advanceLengths
+        foe.staggerImmune = true
+        breakthrough(charger, foe)
+        checkClan(foe.staggerUntil === 0, "Breakthrough staggered an immune unit")
+        foe.staggerImmune = false
+        breakthrough(charger, foe)
+        checkClan(foe.staggerUntil === matchTime + 0.75 && charger.clanAdvance === 0 &&
+                  charger.breakthroughReadyAt === matchTime + 8, "Breakthrough effect and reset")
+        startMission("classic_siege", "story")
+        checkClan(clanBuild.length === 0, "campaign build leaked into skirmish")
+    }
+
     Timer {   // the autotest timer stops when the match ends (phase != playing); finish from here
         running: game.autotest && (game.phase === "victory" || game.phase === "defeat") && game.autoStep < 28
         interval: 1500; repeat: false

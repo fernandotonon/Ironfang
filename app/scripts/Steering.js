@@ -6,13 +6,13 @@
 var ARRIVE_DIST = 0.25
 var SEPARATION_STRENGTH = 4.0
 
-function step(units, dt) {
+function step(units, dt, time) {
     var i, j, u
     // 1. desired motion along the path
     for (i = 0; i < units.length; ++i) {
         u = units[i]
         u.vx = 0; u.vz = 0
-        if (!u.alive || u.path.length === 0) continue
+        if (!u.alive || u.staggerUntil > time || u.path.length === 0) continue
         var wp = u.path[u.pathIndex]
         var dx = wp.x - u.x, dz = wp.z - u.z
         var d = Math.sqrt(dx * dx + dz * dz)
@@ -22,7 +22,7 @@ function step(units, dt) {
             wp = u.path[u.pathIndex]
             dx = wp.x - u.x; dz = wp.z - u.z; d = Math.sqrt(dx * dx + dz * dz) || 1
         }
-        var sp = Math.min(u.speed, d / dt)
+        var sp = Math.min(u.movementSpeed === undefined ? u.speed : u.movementSpeed, d / dt)
         u.vx = dx / d * sp
         u.vz = dz / d * sp
     }
@@ -51,7 +51,7 @@ function step(units, dt) {
     for (i = 0; i < units.length; ++i) {
         u = units[i]
         if (!u.alive) continue
-        if (u.vx === 0 && u.vz === 0) continue
+        if (u.staggerUntil > time || (u.vx === 0 && u.vz === 0)) continue
         var nx2 = u.x + u.vx * dt, nz2 = u.z + u.vz * dt
         if (!Nav.isBlocked(nx2, nz2)) { u.x = nx2; u.z = nz2 }
         else if (!Nav.isBlocked(nx2, u.z)) { u.x = nx2 }

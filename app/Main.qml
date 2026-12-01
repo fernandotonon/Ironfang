@@ -5,9 +5,10 @@ import QtQuick.Window
 
 Window {
     id: win
-    width: Qt.application.arguments.indexOf("--small-window") >= 0 ? 960 : 1280
+    readonly property bool narrowCapture: Qt.application.arguments.includes("--narrow-window")
+    width: narrowCapture ? 480 : Qt.application.arguments.indexOf("--small-window") >= 0 ? 960 : 1280
     height: Qt.application.arguments.indexOf("--steam-capture") >= 0 ? 720 : Qt.application.arguments.indexOf("--small-window") >= 0 ? 640 : 800
-    minimumWidth: Qt.platform.os === "wasm" ? 0 : 960
+    minimumWidth: narrowCapture || Qt.platform.os === "wasm" ? 0 : 960
     minimumHeight: Qt.platform.os === "wasm" ? 0 : 640
     visible: true
     color: "#14161a"

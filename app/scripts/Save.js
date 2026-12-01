@@ -12,6 +12,7 @@ function emptyProgress() {
         version: SCHEMA,
         savedAt: "",
         campaign: {
+            upgrades: [],
             completed: {},          // missionId -> true
             best: {},               // missionId -> { difficulty -> { medal, time, optional } }
             lastMission: "",        // last mission played (Continue)

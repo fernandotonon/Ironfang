@@ -1,6 +1,7 @@
 // In-match HUD: resources + objective (top), selection panel (bottom-left), actions (bottom-right).
 import QtQuick
 import "config/assets.js" as Assets
+import "config/balance.js" as Balance
 import "scripts/Controls.js" as Controls
 
 Item {
@@ -102,10 +103,25 @@ Item {
                 spacing: 6
                 Rectangle { width: 14; height: 14; radius: 3; color: "#8d8f96"; anchors.verticalCenter: parent.verticalCenter; border.color: "#c8cbd2" }
                 Text { text: Loc.tr("hud.iron", { n: Math.floor(hud.iron) }); color: hud.ink; font.pixelSize: 16 * hud.textScale; font.bold: true }
+                Image { visible: hud.game && hud.game.clanBuild && hud.game.clanBuild.includes("war_chest"); width: 22; height: 22; source: Qt.resolvedUrl("icons/clan/war_chest.png") }
+                Text {
+                    visible: hud.game && hud.game.clanBuild && hud.game.clanBuild.includes("war_chest")
+                    text: Loc.tr("clan.deliveries", {n: hud.game ? hud.game.clanDeliveries : 0, total: Balance.clan.deliveries})
+                    color: hud.gold; font.pixelSize: 12 * hud.textScale; anchors.verticalCenter: parent.verticalCenter
+                }
             }
-            Text { width: Math.max(100, hud.width - 680); elide: Text.ElideRight; text: hud.objective; color: hud.gold; font.pixelSize: 13 * hud.textScale; anchors.verticalCenter: parent.verticalCenter }
+            Text { visible: hud.width >= 720; width: Math.max(40, hud.width - topRow.spacing * 3 - ironRow.width - 510); elide: Text.ElideRight; text: hud.objective; color: hud.gold; font.pixelSize: 13 * hud.textScale; anchors.verticalCenter: parent.verticalCenter }
             Text { text: hud.fmtTime(hud.matchTime) + (hud.enemyWave ? "   " + Loc.tr("hud.wave", { n: hud.enemyWave }) : ""); color: hud.faint; font.pixelSize: 12 * hud.textScale; anchors.verticalCenter: parent.verticalCenter }
             Text { visible: hud.showFps; text: "FPS " + hud.fps.toFixed(0); color: hud.faint; font.pixelSize: 12 * hud.textScale; anchors.verticalCenter: parent.verticalCenter }
+        }
+        HudButton {
+            anchors { right: parent.right; top: parent.bottom; margins: 8 }
+            visible: hud.game && hud.game.clanBuild && hud.game.clanBuild.includes("rally_banner")
+            usable: hud.game && !hud.game.clanBanner && hud.game.phase === "playing"
+            iconSource: visible ? Qt.resolvedUrl("icons/clan/rally_banner.png") : ""
+            label: hud.game && hud.game.bannerPlacing ? Loc.tr("common.cancel") : Loc.tr("clan.rally_banner")
+            sub: hud.game && hud.game.clanBanner ? Loc.tr("clan.banner_used") : ""
+            onClicked: hud.game.toggleBanner()
         }
         Highlight { key: "hud:iron"; target: ironRow; x: topRow.x + ironRow.x - 6; y: topRow.y + ironRow.y - 4; width: ironRow.width + 12 }
         Row {

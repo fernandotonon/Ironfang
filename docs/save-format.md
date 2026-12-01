@@ -24,6 +24,7 @@ default document (logged as a warning). Writes report failure through `Storage.l
   "savedAt": "2026-09-06T12:00:00.000Z",
   "campaign": {
     "completed": { "m1_embers": true },
+    "upgrades": [ "deep_pockets" ],
     "best": { "m1_embers": { "warrior": { "medal": "gold", "time": 612.4, "optional": 1 } } },
     "lastMission": "m2_stolen_mine",
     "lastDifficulty": "warrior",
@@ -40,6 +41,10 @@ default document (logged as a warning). Writes report failure through `Storage.l
 * `campaign.completed` — mission ids finished at least once (any difficulty). Unlocks derive from
   it (`Campaign.isUnlocked`: the first mission is open, each next one opens when its predecessor
   is complete). Scenarios (`classic_siege`) never appear here.
+* `campaign.upgrades` — upgrade IDs in purchase order. Clan XP is derived from the seven
+  campaign completion flags, less the cost of the purchased upgrades. Older saves get their
+  first-clear credit from these same flags and default to no purchases. Reset Upgrades clears
+  purchases and preserves clears.
 * `campaign.best[mission][difficulty]` — best medal, then best time at that medal; optional
   objectives completed in that run. Skirmish scenarios record bests too.
 * `tutorial`, `survival`, `achievements`, `stats`, `seenNarrative` — written by later milestones;
@@ -51,7 +56,9 @@ uses battle snapshot version 2 and a mission/balance signature to reject incompa
 Snapshots contain stable entity IDs and reconstructed references, queues, orders, combat
 state, objectives, trigger state, economy/AI, dialogue, projectiles and camera. Later missions
 save at authored phase boundaries. Defeat preserves a checkpoint; victory for that mission
-and Reset Progress clear it. Resume is offered only for a compatible snapshot.
+and Reset Progress clear it. Resume is offered only for a compatible snapshot. Campaign
+snapshots keep the battle's selected build, full-delivery count, scrap and banner state,
+and warrior timers. A new attempt starts with the current campaign build.
 
 Test flags use transient storage by default. `--save-location=file:///.../test.ini` explicitly
 selects isolated persistent desktop storage for cross-process verification. Never point

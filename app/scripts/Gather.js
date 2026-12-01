@@ -37,7 +37,7 @@ function isActive(worker) {
 
 function step(worker, dt, ctx) {
     if (!worker.alive) return
-    var stats = ctx.stats
+    var stats = worker.stats && worker.stats.carry !== undefined ? worker.stats : ctx.stats
     switch (worker.gatherState) {
     case "toDeposit": {
         var node = worker.gatherNode

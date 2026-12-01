@@ -30,7 +30,23 @@ Node {
     property real vx: 0
     property real vz: 0
     property real heading: 0                  // degrees around Y
+    property real cargoSpeed: 1
+    property real clanStill: 0
+    property real clanAdvance: 0
+    property real breakthroughReadyAt: 0
+    property real staggerUntil: 0
+    property bool staggerImmune: false
+    property bool clanShieldCue: false
     property real speed: stats.speed !== undefined ? stats.speed : 3.0
+    readonly property real movementSpeed: speed * (carried > 0 ? cargoSpeed : 1)
+
+    Box3D {
+        visible: root.alive && root.clanShieldCue
+        y: root.bodyHeight + 0.5
+        width: 0.34; height: 0.40; depth: 0.12
+        color: "#dfbc71"
+        showEdges: true
+    }
     property real radius: stats.radius !== undefined ? stats.radius : 0.5
     property var path: []
     property int pathIndex: 0

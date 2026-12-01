@@ -1,8 +1,9 @@
 // Versioned battle snapshots. Serialize values and stable entity ids, never QML objects.
 .pragma library
 .import "../config/balance.js" as Balance
+.import "Clan.js" as Clan
 var VERSION = 2
-var UNIT_FIELDS = ["entityId", "typeId", "tag", "nameKey", "visualScale", "team", "x", "z", "heading", "hp", "maxHp", "alive", "stats", "experience", "abilityCooldown", "abilityActive", "vx", "vz", "path", "pathIndex", "blockedTicks", "order", "orderPoint", "cooldown", "repathTimer", "guardOrigin", "returning", "blockedFor", "patrolIndex", "patrolTimer", "chaseOrigin", "autoAcquired", "waveEligible", "inWave", "carried", "gatherState", "gatherTimer", "gatherArrived", "prevGatherState"]
+var UNIT_FIELDS = ["entityId", "typeId", "tag", "nameKey", "visualScale", "team", "x", "z", "heading", "hp", "maxHp", "alive", "stats", "experience", "abilityCooldown", "abilityActive", "vx", "vz", "path", "pathIndex", "blockedTicks", "order", "orderPoint", "cooldown", "repathTimer", "guardOrigin", "returning", "blockedFor", "patrolIndex", "patrolTimer", "chaseOrigin", "autoAcquired", "waveEligible", "inWave", "carried", "gatherState", "gatherTimer", "gatherArrived", "prevGatherState", "clanStill", "clanAdvance", "breakthroughReadyAt", "staggerUntil", "staggerImmune"]
 var BUILDING_FIELDS = ["entityId", "typeId", "tag", "team", "x", "z", "hp", "maxHp", "alive", "iron", "queue", "rally", "productionEnabled", "cooldown"]
 var COUNTER_FIELDS = ["unitsLost", "unitsKilled", "unitsProduced", "buildingsLost", "buildingsDestroyed", "producedCounts", "nextEntityId", "_wavesCompleted"]
 var OBJECTIVE_FIELDS = ["id", "state", "current", "target", "activatedAt", "completedAt", "failedAt"]
@@ -14,8 +15,14 @@ function fields(object, names) {
     return out
 }
 function id(entity) { return entity ? entity.entityId : null }
+// Scrap did not exist in older version-2 snapshots. Keep their mission signature stable.
+function legacyBuildings() {
+    const buildings = Object.assign({}, Balance.buildings)
+    delete buildings.iron_scrap
+    return buildings
+}
 function signature(definition) {
-    const text = JSON.stringify([VERSION, definition, Balance.units, Balance.buildings, Balance.abilities, Balance.veterancy, Balance.match, Balance.enemy, Balance.difficulty])
+    const text = JSON.stringify([VERSION, definition, Balance.units, legacyBuildings(), Balance.abilities, Balance.veterancy, Balance.match, Balance.enemy, Balance.difficulty])
     let hash = 2166136261
     for (let i = 0; i < text.length; ++i) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 16777619) }
     return (hash >>> 0).toString(16)
@@ -24,6 +31,7 @@ function capture(game, checkpointId, camera, dialogue) {
     return {
         version: VERSION, signature: signature(game.missionDef), id: checkpointId,
         missionId: game.currentMissionId, difficulty: game.difficulty, savedAt: new Date().toISOString(),
+        clan: clone(game.clanSnapshot),
         time: game.matchTime, economy: clone(game.economy), enemyAI: clone(game.enemyAI),
         counters: fields(game, COUNTER_FIELDS),
         objectives: game.objectives.list.map(o => fields(o, OBJECTIVE_FIELDS)),
@@ -38,6 +46,16 @@ function validate(snapshot, definition) {
     if (!snapshot || snapshot.version !== VERSION || snapshot.missionId !== definition.id || snapshot.signature !== signature(definition)) return false
     if (["story", "warrior", "warchief"].indexOf(snapshot.difficulty) < 0 || !isFinite(snapshot.time) || snapshot.time < 0) return false
     if (!snapshot.economy || !isFinite(snapshot.economy.iron) || snapshot.economy.iron < 0) return false
+    if (snapshot.clan != null) {
+        const state = snapshot.clan
+        if (!Array.isArray(state.build) || new Set(state.build).size !== state.build.length ||
+                !state.build.every((upgrade, i) => Clan.unlocked(state.build.slice(0, i), upgrade))) return false
+        if (!Number.isInteger(state.deliveries) || state.deliveries < 0 || state.deliveries >= Balance.clan.deliveries) return false
+        const banner = state.banner
+        if (banner != null && (!state.build.includes("rally_banner") ||
+                !Number.isFinite(banner.x) || !Number.isFinite(banner.z) || !Number.isFinite(banner.until) ||
+                banner.x < 0 || banner.x > definition.map.size || banner.z < 0 || banner.z > definition.map.size)) return false
+    }
     if (!Array.isArray(snapshot.units) || !Array.isArray(snapshot.buildings) || !Array.isArray(snapshot.objectives) || !snapshot.triggers || !Array.isArray(snapshot.triggers.list) || !Array.isArray(snapshot.projectiles)) return false
     const expectedObjectives = (definition.objectives || []).map(o => o.id).sort()
     const savedObjectives = snapshot.objectives.map(o => o.id).sort()

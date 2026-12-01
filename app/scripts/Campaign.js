@@ -104,6 +104,7 @@ function recordResult(progress, missionId, difficultyName, result) {
     var survivalBefore = survivalUnlocked(progress)
     var previous = bestFor(progress, missionId, difficultyName)
     var improved = false
+    var firstClear = result.victory && campaignMission && progress.campaign.completed[missionId] !== true
     progress.campaign.lastMission = missionId
     progress.campaign.lastDifficulty = difficultyName
     progress.campaign.started = true
@@ -119,12 +120,12 @@ function recordResult(progress, missionId, difficultyName, result) {
     }
     var unlockedAfter = CampaignDef.missions.filter(function(m) { return isUnlocked(progress, m.id) }).map(function(m) { return m.id })
     var newly = unlockedAfter.filter(function(id) { return unlockedBefore.indexOf(id) < 0 })
-    return { medal: medal, previousBest: previous, improved: improved, newlyUnlocked: newly,
+    return { firstClear: firstClear, medal: medal, previousBest: previous, improved: improved, newlyUnlocked: newly,
              survivalUnlocked: !survivalBefore && survivalUnlocked(progress), campaignComplete: campaignComplete(progress) }
 }
 
 function resetProgress(progress) {
-    progress.campaign = { completed: {}, best: {}, lastMission: "", lastDifficulty: "warrior", started: false }
+    progress.campaign = { completed: {}, upgrades: [], best: {}, lastMission: "", lastDifficulty: "warrior", started: false }
     progress.tutorial = { completed: false, skipped: false }
     progress.survival = { bestWave: 0, bestScore: 0 }
     progress.achievements = { unlocked: {}, progress: {} }

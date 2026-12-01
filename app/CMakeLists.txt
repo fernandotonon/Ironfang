@@ -22,6 +22,8 @@ endforeach()
 # Loc.qml is a QML singleton (pragma Singleton); qt_add_qml_module needs to be told
 set_source_files_properties(Loc.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
+file(GLOB IRONFANG_CLAN_ICONS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/clan/*.png")
+
 clay_app(ironfang
     VERSION 0.2.0
 
@@ -78,6 +80,7 @@ clay_app(ironfang
         scripts/Triggers.js
         scripts/Save.js
         scripts/Campaign.js
+        scripts/Clan.js
         missions/classic_siege.js
         missions/m1_embers.js
         missions/m2_stolen_mine.js
@@ -104,6 +107,7 @@ clay_app(ironfang
 
     RES_FILES
         ${IRONFANG_RES_FILES}
+        ${IRONFANG_CLAN_ICONS}
 )
 
 if(EMSCRIPTEN)
